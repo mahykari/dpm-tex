@@ -1,0 +1,83 @@
+\hypertarget{motivation-and-scenarios}{%
+\subsection{1. Motivation and
+Scenarios}\label{motivation-and-scenarios}}
+
+Runtime verification (RV) is the discipline of checking whether a
+running system satisfies a formal specification. Classically, a monitor
+observes the system's output stream and raises an alarm when a property
+is violated. The monitor knows the specification \(\phi\), the system
+produces data, and the two interact continuously over time.
+
+Differentially private monitoring (DPM) arises when this
+interaction creates privacy problems. There are two distinct privacy
+concerns:
+
+\textbf{Data privacy:} The system produces sensitive data --- patient
+records, financial transactions, location traces. The monitor, by
+observing these, learns things it should not.
+
+\textbf{Spec privacy:} The specification \(\phi\) encodes sensitive
+policy --- a regulatory threshold, a fraud detection rule, an
+infrastructure limit. The system, by interacting with the monitor, might
+infer what \(\phi\) is and game it.
+
+We develop a framework that addresses both simultaneously. The following
+three scenarios motivate the construction.
+
+\hypertarget{hospital-outbreak-detection}{%
+\subsubsection{1.1 Hospital (Outbreak
+Detection)}\label{hospital-outbreak-detection}}
+
+A hospital generates a stream of patient events. A health regulator
+monitors for disease outbreaks. The regulator's specification is:
+
+\[\phi_{\text{hospital}} = \mathbf{1}\!\left[C_w(d^*) > \theta\right]\]
+
+where \(C_w(d^*)\) is the count of patient-events with diagnosis \(d^*\)
+in window \(W_n\), and \(\theta\) is the outbreak threshold. The
+threshold \(\theta\) is a trade secret: revealing it would allow the
+hospital to suppress or delay diagnoses to stay below it, defeating the
+monitoring purpose.
+
+Data privacy concern: the monitor learns how many patients have which
+diagnoses.
+
+Spec privacy concern: the hospital learns the exact threshold above
+which regulators intervene.
+
+\hypertarget{bank-fraud-detection-boolean-combination}{%
+\subsubsection{1.2 Bank (Fraud Detection, Boolean
+Combination)}\label{bank-fraud-detection-boolean-combination}}
+
+A bank generates a stream of transaction events per account. A fraud
+detection authority monitors for suspicious activity. The specification
+is a Boolean combination:
+
+\[\phi_{\text{bank}} = \mathbf{1}\!\left[N_w > \theta_1 \;\wedge\; A_w > \theta_2\right] \;\vee\; \mathbf{1}\!\left[F_w > \theta_3\right]\]
+
+where in window \(W_n\): \(N_w\) is the total transaction count for
+account tier \(T^*\), \(A_w\) is the total transaction amount, and
+\(F_w\) is the foreign-currency transaction count. The thresholds
+\(\theta_1, \theta_2, \theta_3\) are trade secrets: a fraudster knowing
+them can structure transactions to avoid all three conditions
+simultaneously.
+
+This example is important because it involves a Boolean combination of
+queries over the same population (the same accounts contribute to
+\(N_w\), \(A_w\), and \(F_w\)). This creates a harder sensitivity
+analysis than disjoint-population queries.
+
+\hypertarget{geofencing-zone-capacity}{%
+\subsubsection{1.3 Geofencing (Zone
+Capacity)}\label{geofencing-zone-capacity}}
+
+A city infrastructure system tracks device locations. A monitoring
+authority checks whether sensitive zones are overcrowded. The
+specification is:
+
+\[\phi_{\text{geo}} = \mathbf{1}\!\left[D_w(z^*) > \theta\right]\]
+
+where \(D_w(z^*)\) is the count of device-events in zone \(z^*\) during
+window \(W_n\), and \(\theta\) is the capacity threshold. The threshold
+is a trade secret: it discloses exactly how many devices trigger a
+government response, which has security implications.

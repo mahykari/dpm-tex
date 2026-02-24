@@ -1,0 +1,211 @@
+\hypertarget{security-analysis}{%
+\subsection{6. Security Analysis}\label{security-analysis}}
+
+\hypertarget{alarm-probabilities}{%
+\subsubsection{6.1 Alarm Probabilities}\label{alarm-probabilities}}
+
+Fix noise scale \(b = \Delta_{\max}/\varepsilon\). Let the true
+aggregate under \(H_0\) be \(\theta - \delta_0\) (healthy, below
+threshold by margin \(\delta_0 > 0\)) and under \(H_1\) be
+\(\theta + \delta_1\) (violating, above threshold by margin
+\(\delta_1 > 0\)). The margins \(\delta_0\) and \(\delta_1\) need not be
+equal.
+
+\[p_0 = \Pr[\eta > \delta_0] = \tfrac{1}{2} e^{-\delta_0/b}\]
+
+\[p_1 = \Pr[\eta > -\delta_1] = 1 - \tfrac{1}{2} e^{-\delta_1/b}\]
+
+The KL divergence between the two alarm distributions is:
+
+\[D(p_1 \| p_0) = p_1 \log\frac{p_1}{p_0} + (1-p_1)\log\frac{1-p_1}{1-p_0}\]
+
+In the high-signal regime (\(\delta_0/b \gg 1\), \(\delta_1/b \gg 1\)):
+\(p_0 \approx \frac{1}{2}e^{-\delta_0/b} \ll 1\), \(p_1 \approx 1\), and
+\(D(p_1 \| p_0) \approx \delta_0/b\). The bottleneck is
+\(\min(\delta_0, \delta_1)\): the smaller margin determines both
+detectability and false alarm control.
+
+\hypertarget{the-stopping-time}{%
+\subsubsection{6.2 The Stopping Time}\label{the-stopping-time}}
+
+The monitor halts at \(\tau^*\), the number of windows until \(c\)
+alarms accumulate. Under \(H_1\), each window is an independent
+Bernoulli trial with probability \(p_1\):
+
+\[\tau^* \sim \text{NegBin}(c, p_1), \qquad \mathbb{E}[\tau^*] = \frac{c}{p_1}, \qquad \text{Var}(\tau^*) = \frac{c(1-p_1)}{p_1^2}\]
+
+Let \(\ell_k\) be the log-likelihood ratio at window \(k\). Under
+stationary noise and tumbling windows, the \(\ell_k\) are i.i.d. (since
+windows are independent and noise is stationary). Wald's equation
+applies:
+
+\[\mathbb{E}\!\left[\sum_{k=1}^{\tau^*} \ell_k\right] = \mathbb{E}[\tau^*] \cdot \mathbb{E}[\ell_k] = \frac{c}{p_1} \cdot D(p_1 \| p_0)\]
+
+The i.i.d. assumption on \(\ell_k\) holds because: alarms in different
+windows are independent (tumbling windows, row independence), and the
+noise distribution is the same in every window (stationary noise). Both
+conditions are derived from the model, not assumed additionally.
+
+\hypertarget{the-ind-spec-game}{%
+\subsubsection{6.3 The IND-SPEC Game}\label{the-ind-spec-game}}
+
+\textbf{Definition.} The IND-SPEC game proceeds between challenger
+\(\mathcal{M}\) and adversary \(\mathcal{S}\):
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \(\mathcal{M}\) selects real spec \(\phi_j\) and generates \(m-1\)
+  cover queries, all from \(\Phi\) with shared \(\Delta_{\max}\).
+\item
+  At each window \(W_k\), \(\mathcal{S}\) evaluates all \(m\) queries,
+  adds noise, and returns results via OT (as sender). \(\mathcal{S}\)
+  observes all \(m\) noisy alarm streams but not the OT selection index
+  \(j\).
+\item
+  The game halts at random stopping time \(\tau^*\) when \(\mathcal{M}\)
+  accumulates \(c\) alarms on \(\phi_j\).
+\item
+  \(\mathcal{S}\) outputs a guess \(\hat{j} \in \{1, \ldots, m\}\).
+\end{enumerate}
+
+\textbf{Spec privacy} holds if \(\mathcal{S}\)'s advantage is
+negligible:
+
+\[\text{Adv}(\mathcal{S}) = \left|\Pr[\hat{j} = j] - \frac{1}{m}\right| \leq \delta_{\text{spec}}\]
+
+\textbf{Bounding the advantage.} The optimal adversary runs a likelihood
+ratio test --- comparing empirical alarm rates across all \(m\) streams.
+This is optimal by the Neyman-Pearson lemma; any other strategy is
+strictly weaker. If the optimal adversary cannot win, no adversary can.
+
+Since \(\tau^*\) is random, a tail bound is required. By Chernoff bounds
+on the Negative Binomial, for any \(\gamma \in (0,1)\):
+
+\[\Pr\!\left[\tau^* \leq \frac{c}{p_1}(1-\gamma)\right] \leq e^{-c\gamma^2/2}\]
+
+With probability at least \(1 - e^{-c\gamma^2/2}\), the stopping time
+satisfies \(\tau^* \geq \frac{c}{p_1}(1-\gamma)\). Using the
+multi-hypothesis testing error exponent (tighter than a union bound),
+the adversary's advantage satisfies:
+
+\[\text{Adv}(\mathcal{S}) \leq e^{-\frac{c(1-\gamma)}{p_1} \cdot D(p_1 \| p_0) + \log m} + e^{-c\gamma^2/2}\]
+
+The \(\log m\) term appears in the exponent, not as a multiplicative
+factor, because the correct object is multi-hypothesis testing over
+\(m\) streams, not a union bound over \(m-1\) independent tests. For
+negligible advantage:
+
+\[c \gg \frac{p_1 \cdot \log m}{D(p_1 \| p_0)}\]
+
+\hypertarget{theorem-cover-query-validity}{%
+\subsubsection{6.4 Theorem: Cover Query
+Validity}\label{theorem-cover-query-validity}}
+
+\textbf{Theorem.} Let \((f_i, \theta_i)\) be a cover query constructed
+as in Section 5.3, with baseline estimation error
+\(|\epsilon_i| = o(b/\sqrt{c})\). Then
+\(|p_0^{(i)} - p_0| = o(1/\sqrt{c})\), and the cumulative log-likelihood
+drift of cover stream \(i\) relative to any other cover stream is
+\(o(1)\) over \(\tau^*\) steps.
+
+\textbf{Proof.}
+
+The effective margin of cover query \(i\) under healthy conditions is:
+
+\[\delta_0^{(i)} = \theta_i - \mu_{f_i} = \delta_0 + \epsilon_i\]
+
+where \(\epsilon_i = \hat{\mu}_{f_i} - \mu_{f_i}\) is the baseline
+estimation error. By construction, \(\epsilon_i = 0\) exactly when
+baselines are derived analytically (as in our construction), or
+\(|\epsilon_i| = o(b/\sqrt{c})\) in the approximate case.
+
+The false alarm rate of cover query \(i\) is:
+
+\[p_0^{(i)} = \frac{1}{2} e^{-\delta_0^{(i)}/b} = p_0 \cdot e^{-\epsilon_i/b}\]
+
+The deviation from \(p_0\):
+
+\[|p_0^{(i)} - p_0| = p_0 |e^{-\epsilon_i/b} - 1| \leq p_0 \cdot \frac{2|\epsilon_i|}{b}\]
+
+using \(|e^{-x} - 1| \leq 2|x|\) for \(|x| \leq 1\), which holds since
+\(|\epsilon_i|/b \to 0\). Substituting \(|\epsilon_i| = o(b/\sqrt{c})\):
+
+\[|p_0^{(i)} - p_0| = o\!\left(\frac{p_0}{\sqrt{c}}\right) = o\!\left(\frac{1}{\sqrt{c}}\right)\]
+
+For the drift: over \(T = \tau^* = \Theta(c/p_1) = \Theta(c)\) steps,
+the cumulative log-likelihood drift of cover stream \(i\) relative to a
+stream with rate exactly \(p_0\) is:
+
+\[T \cdot D(p_0^{(i)} \| p_0) \leq T \cdot \frac{(p_0^{(i)} - p_0)^2}{p_0} = \Theta(c) \cdot o\!\left(\frac{1}{c}\right) = o(1)\]
+
+using the standard bound \(D(p\|q) \leq (p-q)^2/q\) for distributions
+close in total variation. The drift is \(o(1)\), so cover stream \(i\)
+is statistically indistinguishable from a stream with rate exactly
+\(p_0\) up to \(\tau^*\). \(\square\)
+
+\textbf{Remark.} In our analytic construction (Section 5.3),
+\(\epsilon_i = 0\) exactly (baselines are computed from public rates,
+not estimated). The tolerance condition is satisfied trivially with
+equality, not approximately.
+
+\hypertarget{detectability-condition}{%
+\subsubsection{6.5 Detectability
+Condition}\label{detectability-condition}}
+
+For the monitor to correctly decide the \(\limsup\) condition, \(p_1\)
+must be bounded away from \(p_0\). The bottleneck is:
+
+\[\min(\delta_0, \delta_1) \gtrsim \frac{\Delta_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\]
+
+In words: the smaller of the two margins (healthy-to-threshold and
+violation-to-threshold) must dominate the noise scale
+\(b = \Delta_{\max}/\varepsilon\), compensating for the logarithmic cost
+of cover queries and the persistence requirement.
+
+\hypertarget{the-three-guarantees}{%
+\subsubsection{6.6 The Three Guarantees}\label{the-three-guarantees}}
+
+\textbf{Correctness.} Under \(H_1\), \(\limsup_{k \to \infty} v_k = 1\)
+almost surely. Under \(H_0\), \(\limsup_{k \to \infty} v_k = 0\) almost
+surely. Both follow from Borel-Cantelli on independent tumbling windows
+(Section 4.4). A detectability condition applies:
+\(\min(\delta_0, \delta_1)\) must satisfy Section 6.5.
+
+\textbf{Data privacy.} \(\mathcal{M}\) observes only noisy aggregates
+\(\hat{q}_k^{(j)} = f_j(\sigma_{W_n}) + \eta_k\). By user-level
+\(\varepsilon\)-DP with sensitivity \(\Delta_{\max}\), the joint output
+distribution over all windows is \(\varepsilon\)-indistinguishable
+whether or not any single entity is present.
+
+\textbf{Spec privacy.} \(\mathcal{S}\)'s advantage in identifying
+\(\phi_j\) is negligible up to \(\tau^*\), provided
+\(c \gg \frac{p_1 \log m}{D(p_1 \| p_0)}\). After \(\tau^*\),
+\(\mathcal{M}\) has made its decision and the game is over. Spec privacy
+is a \emph{before-decision} guarantee: \(\phi\) is hidden for exactly as
+long as the monitoring needs it to be. This is the operationally correct
+notion --- the auditor's criterion is protected until the moment of
+action.
+
+\hypertarget{the-joint-viability-condition}{%
+\subsubsection{6.7 The Joint Viability
+Condition}\label{the-joint-viability-condition}}
+
+All three guarantees hold simultaneously when:
+
+\[\frac{p_1 \cdot \log m}{D(p_1 \| p_0)} \ll c \ll \frac{1}{p_0} \cdot \log\frac{1}{\delta_{\text{fp}}}\]
+
+Substituting approximations (\(p_0 \approx \frac{1}{2}e^{-\delta_0/b}\),
+\(p_1 \approx 1\), \(D \approx \delta_0/b\) in the high-signal regime):
+
+Lower bound: \(c \gg \frac{b \log m}{\delta_0}\)
+
+Upper bound:
+\(c \ll 2e^{\delta_0/b} \cdot \log\frac{1}{\delta_{\text{fp}}}\)
+
+The interval is non-empty when \(\delta_0/b \gtrsim \log\log m\) --- a
+mild condition. Moderate signal-to-noise ratio suffices. Increasing
+\(m\) raises the lower bound linearly in \(\log m\) but barely affects
+the upper bound (exponential slack dominates). The condition is
+non-vacuous over a wide parameter regime.

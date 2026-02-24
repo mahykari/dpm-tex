@@ -1,0 +1,117 @@
+\hypertarget{specifications-and-the-limsup-semantics}{%
+\subsection{\texorpdfstring{4. Specifications and the \(\limsup\)
+Semantics}{4. Specifications and the \textbackslash limsup Semantics}}\label{specifications-and-the-limsup-semantics}}
+
+\hypertarget{the-query-class}{%
+\subsubsection{4.1 The Query Class}\label{the-query-class}}
+
+We restrict to the following class of specifications.
+
+\textbf{Definition (Class \(\Phi\)).} A query \(q = (f, \theta)\) is in
+\(\Phi\) if \(f(\sigma) = \sum_{p \in U} f_p(\sigma_p)\) where each
+\(f_p\) satisfies \(\|f_p\|_\infty \leq L_{\max}\), and
+\(\theta \in [\theta_{\min}, \theta_{\max}]\) for a publicly known
+range. The global sensitivity satisfies
+\(\Delta_f \leq L_{\max} = \Delta_{\max}\) for all
+\((f, \theta) \in \Phi\).
+
+This class covers all three motivating scenarios. The hospital, bank,
+and geofencing specs are all threshold queries on sums over entity
+trajectories within a window.
+
+\hypertarget{boolean-combinations-and-sensitivity}{%
+\subsubsection{4.2 Boolean Combinations and
+Sensitivity}\label{boolean-combinations-and-sensitivity}}
+
+The bank spec involves a Boolean combination over overlapping
+populations. When sub-queries share entities, they cannot be composed in
+parallel (parallel composition requires disjoint datasets). Sequential
+composition applies, and sensitivity adds:
+
+\[\Delta_{f_1 \wedge f_2} \leq \Delta_{f_1} + \Delta_{f_2}\]
+
+\textbf{Global sensitivity rule.} For a spec represented as an
+evaluation tree with numeric aggregates at leaves and Boolean/arithmetic
+combinators at internal nodes, with a threshold comparison at or near
+the root:
+
+\[\Delta_\phi = \max_{\text{root-to-leaf paths}} \sum_{\text{numeric nodes on path}} \Delta_{\text{node}}\]
+
+The threshold comparison itself is post-processing and adds no
+sensitivity. All noise must be injected at the numeric leaves, before
+Boolean logic is applied.
+
+\textbf{Architecture constraint.} For this to work without leaking
+\(\phi\)'s structure, all leaf-level noise must be calibrated to
+\(\Delta_{\max}\) uniformly, regardless of the specific sub-query's
+actual sensitivity. This is the price of spec privacy: over-noising
+queries with lower sensitivity.
+
+\hypertarget{the-limsup-semantics}{%
+\subsubsection{\texorpdfstring{4.3 The \(\limsup\)
+Semantics}{4.3 The \textbackslash limsup Semantics}}\label{the-limsup-semantics}}
+
+A standard safety specification produces a single Boolean verdict. Under
+noisy observations, this is fragile: a single noise spike causes a false
+alarm; a single noise dip masks a real violation.
+
+Instead, the monitor emits an alarm stream \(v_k \in \{0, 1\}\) at each
+window \(W_k\). The specification is judged by the limit behavior of
+this stream:
+
+\[\text{violation} \iff \limsup_{k \to \infty} v_k = 1 \quad \iff \quad \forall K,\; \exists\, k \geq K : v_k = 1\]
+
+\[\text{no violation} \iff \exists\, K,\; \forall k \geq K : v_k = 0\]
+
+In LTL: \(\square\Diamond\,\text{alarm}\) versus
+\(\Diamond\,\square\,\neg\text{alarm}\). This is a Büchi acceptance
+condition.
+
+\textbf{Why \(\limsup\)?} DP noise is mean-zero and sub-exponential.
+Under no violation, false positives are rare events --- they occur
+finitely often almost surely. Under a genuine persistent violation, the
+signal dominates the noise indefinitely. The \(\limsup\) condition
+separates these two cases almost surely, and the noise washes out under
+it. A single violation is a mishap; what matters is whether the
+violation persists.
+
+\textbf{Why not a one-shot Boolean verdict?} Because it is fragile to
+noise in both directions, and because a single false positive or missed
+detection has disproportionate consequences compared to the long-run
+behavior that actually matters operationally.
+
+\hypertarget{the-persistence-threshold-and-borel-cantelli}{%
+\subsubsection{4.4 The Persistence Threshold and
+Borel-Cantelli}\label{the-persistence-threshold-and-borel-cantelli}}
+
+In practice the infinite condition is approximated by a finite
+persistence threshold \(c\): declare a genuine violation when
+\(v_k = 1\) at least \(c\) times within a tumbling window subsequence of
+size \(w\).
+
+\textbf{Connection to \(\limsup\) via Borel-Cantelli.} Let \(E_n\) be
+the event that the monitor accumulates \(c\) alarms in the \(n\)-th
+tumbling window. Tumbling windows with population turnover guarantee
+that \(E_n\) are independent across \(n\).
+
+Under \(H_0\) (no violation), alarm probability per window is \(p_0\),
+which is small. By the First Borel-Cantelli Lemma, if
+\(\sum_n \Pr[E_n \mid H_0] < \infty\), then \(E_n\) occurs only finitely
+often almost surely. The monitor eventually goes silent.
+
+Under \(H_1\) (genuine violation), alarm probability per window is
+\(p_1 > p_0\). Since \(E_n\) are independent and
+\(\sum_n \Pr[E_n \mid H_1] = \infty\), by the Second Borel-Cantelli
+Lemma, \(E_n\) occurs infinitely often almost surely. The monitor keeps
+firing.
+
+\textbf{Independence requirement.} The Second Borel-Cantelli Lemma
+requires independence of events. This holds here because: tumbling
+windows are disjoint, entities contribute to at most one window, and by
+row independence, different windows' alarms are independent. The
+independence is not assumed globally --- it is derived from the tumbling
+window structure.
+
+The choice of \(c\) must simultaneously satisfy
+\(\sum_n \Pr[E_n \mid H_0] < \infty\) and
+\(\sum_n \Pr[E_n \mid H_1] = \infty\).

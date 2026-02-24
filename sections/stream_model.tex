@@ -1,0 +1,83 @@
+\hypertarget{the-stream-model}{%
+\subsection{2. The Stream Model}\label{the-stream-model}}
+
+\hypertarget{entities-and-trajectories}{%
+\subsubsection{2.1 Entities and
+Trajectories}\label{entities-and-trajectories}}
+
+The data source is a population of entities. Each entity \(p\)
+contributes a trajectory of timestamped events:
+
+\[\sigma_p = (x_{p,1}, \dots, x_{p,\ell_p})\]
+
+where each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\) carries a
+timestamp \(t_{p,i}\) and a domain-specific payload (diagnosis,
+transaction amount, location ping, etc.). The trajectory length
+satisfies \(\ell_p \leq L_{\max}\) per tumbling window (defined below).
+Entities are mortal in the relevant sense: patients are discharged,
+accounts close, devices leave zones. Each entity contributes finitely
+within any window.
+
+The global stream is a time-ordered merge of all entity trajectories:
+
+\[\sigma = \operatorname{merge}_t\!\left(\{\sigma_p\}_{p \in U}\right)\]
+
+where \(\operatorname{merge}_t\) produces the unique sequence containing
+all events ordered by non-decreasing timestamp. This is a formal
+definition, not a set union: the ordering is essential for runtime
+verification semantics and for the Borel-Cantelli argument.
+
+\textbf{Why not a set union?} A set union is unordered. Runtime
+verification depends critically on the order of events --- a sliding
+window, a Büchi condition, or any temporal property is undefined over an
+unordered collection.
+
+\hypertarget{tumbling-windows}{%
+\subsubsection{2.2 Tumbling Windows}\label{tumbling-windows}}
+
+The stream is partitioned into non-overlapping windows of fixed duration
+\(w\) timesteps:
+
+\[W_1 = [1, w],\quad W_2 = [w+1, 2w],\quad \ldots\]
+
+Each entity contributes at most \(L_{\max}\) events per window. All
+queries are evaluated independently on each window. This yields two
+critical properties:
+
+First, independence across windows: since entities contribute
+independently and windows are disjoint, the data in \(W_n\) is
+independent of the data in \(W_m\) for \(n \neq m\) (under the
+row-independence assumption stated below). This is required for the
+Borel-Cantelli argument.
+
+Second, stationary noise: since each window is evaluated independently
+with fresh noise, the noise level does not grow over time.
+
+\textbf{Why not sliding windows?} Overlapping windows create
+correlations between adjacent reports. An adversary observing two
+overlapping windows can compute their difference, partially canceling
+the noise and leaking individual events. The differencing attack is
+fundamental and cannot be resolved without either growing the noise with
+window size or using pan-privacy --- both are prohibitive. Tumbling
+windows avoid this entirely.
+
+\textbf{Why not the continual observation trick?} The binary tree
+mechanism (Dwork et al., 2010) allows releasing a noisy running sum at
+every timestep with total budget \(\varepsilon\) and noise growing as
+\(O(\log^{1.5} k)\). This is an established technique but not new. Our
+framework's novelty comes from the combination of user-level DP,
+\(\limsup\) semantics, and spec privacy --- not from the noise injection
+mechanism itself.
+
+\hypertarget{row-independence}{%
+\subsubsection{2.3 Row Independence}\label{row-independence}}
+
+We assume entity trajectories are independent: no entity's presence or
+behavior is caused by or correlated with another's. This is the standard
+assumption in all differential privacy work on tabular data. It is not
+specific to our construction.
+
+The assumption has known limitations in the hospital setting (family
+members may arrive together; outbreaks create correlations). Addressing
+correlated DP is an open problem in the field and is declared out of
+scope here, not silently assumed away.

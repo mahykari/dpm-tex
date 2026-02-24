@@ -1,0 +1,34 @@
+\hypertarget{concrete-instantiations}{%
+\subsection{7. Concrete Instantiations}\label{concrete-instantiations}}
+
+\hypertarget{hospital}{%
+\subsubsection{7.1 Hospital}\label{hospital}}
+
+Real spec: \(\phi = \mathbf{1}[C_w(d^*) > \theta]\). Sensitivity:
+\(\Delta_{\max} = L_{\max}\). Noise scale: \(b = L_{\max}/\varepsilon\).
+Cover generator: for each diagnosis \(d_i \neq d^*\), set
+\(\theta_i = \theta + (\lambda_{d_i} - \lambda_{d^*}) \cdot w\). False
+alarm rates match exactly (\(\epsilon_i = 0\)). Detectability:
+\(\delta \gtrsim \frac{L_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\).
+
+\hypertarget{bank}{%
+\subsubsection{7.2 Bank}\label{bank}}
+
+Real spec:
+\(\phi = \mathbf{1}[N_w > \theta_1 \wedge A_w > \theta_2] \vee \mathbf{1}[F_w > \theta_3]\).
+Sensitivity: \(\Delta_{\max} = L_{\max}(2 + a_{\max})\) due to
+overlapping populations. Cover generator: for each account tier
+\(T_i \neq T^*\), set
+\(\theta_k^{(i)} = \theta_k + (\lambda_k^{(i)} - \lambda_k) \cdot w\)
+per field \(k\). Boolean structure is identical across all covers (same
+AND/OR pattern). False alarm rates match exactly per clause and
+therefore globally.
+
+\hypertarget{geofencing}{%
+\subsubsection{7.3 Geofencing}\label{geofencing}}
+
+Real spec: \(\phi = \mathbf{1}[D_w(z^*) > \theta]\). Sensitivity:
+\(\Delta_{\max} = L_{\max}\). Cover generator: for each zone
+\(z_i \neq z^*\), set
+\(\theta_i = \theta + (\lambda_{z_i} - \lambda_{z^*}) \cdot w\). False
+alarm rates match exactly.

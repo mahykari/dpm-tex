@@ -1,0 +1,931 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+%
+\documentclass[
+]{article}
+\usepackage{amsmath,amssymb}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{xcolor}
+\usepackage[margin=1in]{geometry}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{amsmath}\usepackage{amssymb}\usepackage{amsthm}
+\ifLuaTeX
+  \usepackage{selnolig}  % disable illegal ligatures
+\fi
+\IfFileExists{bookmark.sty}{\usepackage{bookmark}}{\usepackage{hyperref}}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\hypertarget{privacy-preserving-runtime-verification-a-research-draft}{%
+\section{Privacy-Preserving Runtime Verification: A Research
+Draft}\label{privacy-preserving-runtime-verification-a-research-draft}}
+
+\hypertarget{purpose-of-this-document}{%
+\subsection{Purpose of This Document}\label{purpose-of-this-document}}
+
+This document is a working research draft intended for use across models
+and agentic workflows. It is self-contained: every definition, decision,
+and construction is explained with enough context that a reader ---
+human or model --- can understand not just what was decided but why, and
+what alternatives were considered and rejected. Mathematical notation is
+used consistently throughout; all expressions are in LaTeX.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{motivation-and-scenarios}{%
+\subsection{1. Motivation and
+Scenarios}\label{motivation-and-scenarios}}
+
+Runtime verification (RV) is the discipline of checking whether a
+running system satisfies a formal specification. Classically, a monitor
+observes the system's output stream and raises an alarm when a property
+is violated. The monitor knows the specification \(\phi\), the system
+produces data, and the two interact continuously over time.
+
+Privacy-preserving runtime verification (pp-RV) arises when this
+interaction creates privacy problems. There are two distinct privacy
+concerns:
+
+\textbf{Data privacy:} The system produces sensitive data --- patient
+records, financial transactions, location traces. The monitor, by
+observing these, learns things it should not.
+
+\textbf{Spec privacy:} The specification \(\phi\) encodes sensitive
+policy --- a regulatory threshold, a fraud detection rule, an
+infrastructure limit. The system, by interacting with the monitor, might
+infer what \(\phi\) is and game it.
+
+We develop a framework that addresses both simultaneously. The following
+three scenarios motivate the construction.
+
+\hypertarget{hospital-outbreak-detection}{%
+\subsubsection{1.1 Hospital (Outbreak
+Detection)}\label{hospital-outbreak-detection}}
+
+A hospital generates a stream of patient events. A health regulator
+monitors for disease outbreaks. The regulator's specification is:
+
+\[\phi_{\text{hospital}} = \mathbf{1}\!\left[C_w(d^*) > \theta\right]\]
+
+where \(C_w(d^*)\) is the count of patient-events with diagnosis \(d^*\)
+in window \(W_n\), and \(\theta\) is the outbreak threshold. The
+threshold \(\theta\) is a trade secret: revealing it would allow the
+hospital to suppress or delay diagnoses to stay below it, defeating the
+monitoring purpose.
+
+Data privacy concern: the monitor learns how many patients have which
+diagnoses.
+
+Spec privacy concern: the hospital learns the exact threshold above
+which regulators intervene.
+
+\hypertarget{bank-fraud-detection-boolean-combination}{%
+\subsubsection{1.2 Bank (Fraud Detection, Boolean
+Combination)}\label{bank-fraud-detection-boolean-combination}}
+
+A bank generates a stream of transaction events per account. A fraud
+detection authority monitors for suspicious activity. The specification
+is a Boolean combination:
+
+\[\phi_{\text{bank}} = \mathbf{1}\!\left[N_w > \theta_1 \;\wedge\; A_w > \theta_2\right] \;\vee\; \mathbf{1}\!\left[F_w > \theta_3\right]\]
+
+where in window \(W_n\): \(N_w\) is the total transaction count for
+account tier \(T^*\), \(A_w\) is the total transaction amount, and
+\(F_w\) is the foreign-currency transaction count. The thresholds
+\(\theta_1, \theta_2, \theta_3\) are trade secrets: a fraudster knowing
+them can structure transactions to avoid all three conditions
+simultaneously.
+
+This example is important because it involves a Boolean combination of
+queries over the same population (the same accounts contribute to
+\(N_w\), \(A_w\), and \(F_w\)). This creates a harder sensitivity
+analysis than disjoint-population queries.
+
+\hypertarget{geofencing-zone-capacity}{%
+\subsubsection{1.3 Geofencing (Zone
+Capacity)}\label{geofencing-zone-capacity}}
+
+A city infrastructure system tracks device locations. A monitoring
+authority checks whether sensitive zones are overcrowded. The
+specification is:
+
+\[\phi_{\text{geo}} = \mathbf{1}\!\left[D_w(z^*) > \theta\right]\]
+
+where \(D_w(z^*)\) is the count of device-events in zone \(z^*\) during
+window \(W_n\), and \(\theta\) is the capacity threshold. The threshold
+is a trade secret: it discloses exactly how many devices trigger a
+government response, which has security implications.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{the-stream-model}{%
+\subsection{2. The Stream Model}\label{the-stream-model}}
+
+\hypertarget{entities-and-trajectories}{%
+\subsubsection{2.1 Entities and
+Trajectories}\label{entities-and-trajectories}}
+
+The data source is a population of entities. Each entity \(p\)
+contributes a trajectory of timestamped events:
+
+\[\sigma_p = (x_{p,1}, \dots, x_{p,\ell_p})\]
+
+where each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\) carries a
+timestamp \(t_{p,i}\) and a domain-specific payload (diagnosis,
+transaction amount, location ping, etc.). The trajectory length
+satisfies \(\ell_p \leq L_{\max}\) per tumbling window (defined below).
+Entities are mortal in the relevant sense: patients are discharged,
+accounts close, devices leave zones. Each entity contributes finitely
+within any window.
+
+The global stream is a time-ordered merge of all entity trajectories:
+
+\[\sigma = \operatorname{merge}_t\!\left(\{\sigma_p\}_{p \in U}\right)\]
+
+where \(\operatorname{merge}_t\) produces the unique sequence containing
+all events ordered by non-decreasing timestamp. This is a formal
+definition, not a set union: the ordering is essential for runtime
+verification semantics and for the Borel-Cantelli argument.
+
+\textbf{Why not a set union?} A set union is unordered. Runtime
+verification depends critically on the order of events --- a sliding
+window, a Büchi condition, or any temporal property is undefined over an
+unordered collection.
+
+\hypertarget{tumbling-windows}{%
+\subsubsection{2.2 Tumbling Windows}\label{tumbling-windows}}
+
+The stream is partitioned into non-overlapping windows of fixed duration
+\(w\) timesteps:
+
+\[W_1 = [1, w],\quad W_2 = [w+1, 2w],\quad \ldots\]
+
+Each entity contributes at most \(L_{\max}\) events per window. All
+queries are evaluated independently on each window. This yields two
+critical properties:
+
+First, independence across windows: since entities contribute
+independently and windows are disjoint, the data in \(W_n\) is
+independent of the data in \(W_m\) for \(n \neq m\) (under the
+row-independence assumption stated below). This is required for the
+Borel-Cantelli argument.
+
+Second, stationary noise: since each window is evaluated independently
+with fresh noise, the noise level does not grow over time.
+
+\textbf{Why not sliding windows?} Overlapping windows create
+correlations between adjacent reports. An adversary observing two
+overlapping windows can compute their difference, partially canceling
+the noise and leaking individual events. The differencing attack is
+fundamental and cannot be resolved without either growing the noise with
+window size or using pan-privacy --- both are prohibitive. Tumbling
+windows avoid this entirely.
+
+\textbf{Why not the continual observation trick?} The binary tree
+mechanism (Dwork et al., 2010) allows releasing a noisy running sum at
+every timestep with total budget \(\varepsilon\) and noise growing as
+\(O(\log^{1.5} k)\). This is an established technique but not new. Our
+framework's novelty comes from the combination of user-level DP,
+\(\limsup\) semantics, and spec privacy --- not from the noise injection
+mechanism itself.
+
+\hypertarget{row-independence}{%
+\subsubsection{2.3 Row Independence}\label{row-independence}}
+
+We assume entity trajectories are independent: no entity's presence or
+behavior is caused by or correlated with another's. This is the standard
+assumption in all differential privacy work on tabular data. It is not
+specific to our construction.
+
+The assumption has known limitations in the hospital setting (family
+members may arrive together; outbreaks create correlations). Addressing
+correlated DP is an open problem in the field and is declared out of
+scope here, not silently assumed away.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{differential-privacy-setup-and-neighboring-relation}{%
+\subsection{3. Differential Privacy: Setup and Neighboring
+Relation}\label{differential-privacy-setup-and-neighboring-relation}}
+
+\hypertarget{standard-dp}{%
+\subsubsection{3.1 Standard DP}\label{standard-dp}}
+
+A randomized mechanism \(\mathcal{M}\) is \(\varepsilon\)-differentially
+private with respect to a neighboring relation \(\sim\) if for all pairs
+of neighboring inputs and all output sets \(S\):
+
+\[\Pr[\mathcal{M}(\sigma_{\text{orig}}) \in S] \leq e^\varepsilon \cdot \Pr[\mathcal{M}(\sigma_{\text{neig}}) \in S]\]
+
+The neighboring relation encodes what counts as ``one person's data.''
+Its choice has semantic content.
+
+\hypertarget{the-neighboring-relation-user-level-dp}{%
+\subsubsection{3.2 The Neighboring Relation: User-Level
+DP}\label{the-neighboring-relation-user-level-dp}}
+
+Since each entity contributes multiple events, event-level DP
+(protecting one event) is semantically insufficient --- it does not
+protect whether an entity was present at all, only whether a specific
+event occurred.
+
+We use \textbf{user-level DP}:
+\(\sigma_{\text{orig}} \sim \sigma_{\text{neig}}\) if there exists an
+entity \(p^*\) such that:
+
+\[\sigma_{\text{orig}, p} = \sigma_{\text{neig}, p} \quad \forall\, p \neq p^* \qquad \text{and} \qquad \sigma_{\text{orig}, p^*},\, \sigma_{\text{neig}, p^*} \text{ arbitrary}\]
+
+including one being empty (the entity not present at all). The guarantee
+is: the monitor's output is \(\varepsilon\)-indistinguishable whether or
+not any single entity was ever present in the stream.
+
+\textbf{Sensitivity under user-level DP.} For a query
+\(f(\sigma) = \sum_p f_p(\sigma_p)\) where each \(f_p\) satisfies
+\(\|f_p\|_\infty \leq L_{\max}\), removing one entity changes \(f\) by
+at most \(L_{\max}\). So \(\Delta_f \leq L_{\max}\).
+
+\hypertarget{aggregates-do-not-kill-user-level-privacy}{%
+\subsubsection{3.3 Aggregates Do Not Kill User-Level
+Privacy}\label{aggregates-do-not-kill-user-level-privacy}}
+
+A natural concern: since aggregate queries touch many rows
+simultaneously, does user-level DP still hold? Yes, because DP is a
+per-individual guarantee, not a per-query guarantee. It does not claim
+to hide all rows simultaneously. It claims that any single entity's
+complete removal has negligible effect on the output distribution. The
+noise is calibrated to the sensitivity \(\Delta_f\), which measures how
+much one entity's removal can change the aggregate --- not how many
+entities the query touches.
+
+The correct framing: the table has no global privacy budget. Each entity
+has its own independent budget \(\varepsilon\). New entities arrive with
+fresh budget, unaffected by all past entities. This holds because
+entities are independent (Section 2.3).
+
+\hypertarget{the-infinite-horizon-problem-and-its-resolution}{%
+\subsubsection{3.4 The Infinite Horizon Problem and Its
+Resolution}\label{the-infinite-horizon-problem-and-its-resolution}}
+
+Naive sequential composition of DP mechanisms over an infinite stream
+exhausts the privacy budget. For \(n\) steps each costing
+\(\varepsilon_n\), the total cost is \(\sum_{n} \varepsilon_n\), which
+diverges.
+
+The resolution is structural: user-level DP with tumbling windows gives
+stationary noise. Each new entity within a window spends its own fresh
+\(\varepsilon\), independent of all past entities. The stream grows
+without bound but privacy accounting is local to each entity's
+contribution within its window. The infinite stream is no problem
+because each window is a fresh independent experiment.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{specifications-and-the-limsup-semantics}{%
+\subsection{\texorpdfstring{4. Specifications and the \(\limsup\)
+Semantics}{4. Specifications and the \textbackslash limsup Semantics}}\label{specifications-and-the-limsup-semantics}}
+
+\hypertarget{the-query-class}{%
+\subsubsection{4.1 The Query Class}\label{the-query-class}}
+
+We restrict to the following class of specifications.
+
+\textbf{Definition (Class \(\Phi\)).} A query \(q = (f, \theta)\) is in
+\(\Phi\) if \(f(\sigma) = \sum_{p \in U} f_p(\sigma_p)\) where each
+\(f_p\) satisfies \(\|f_p\|_\infty \leq L_{\max}\), and
+\(\theta \in [\theta_{\min}, \theta_{\max}]\) for a publicly known
+range. The global sensitivity satisfies
+\(\Delta_f \leq L_{\max} = \Delta_{\max}\) for all
+\((f, \theta) \in \Phi\).
+
+This class covers all three motivating scenarios. The hospital, bank,
+and geofencing specs are all threshold queries on sums over entity
+trajectories within a window.
+
+\hypertarget{boolean-combinations-and-sensitivity}{%
+\subsubsection{4.2 Boolean Combinations and
+Sensitivity}\label{boolean-combinations-and-sensitivity}}
+
+The bank spec involves a Boolean combination over overlapping
+populations. When sub-queries share entities, they cannot be composed in
+parallel (parallel composition requires disjoint datasets). Sequential
+composition applies, and sensitivity adds:
+
+\[\Delta_{f_1 \wedge f_2} \leq \Delta_{f_1} + \Delta_{f_2}\]
+
+\textbf{Global sensitivity rule.} For a spec represented as an
+evaluation tree with numeric aggregates at leaves and Boolean/arithmetic
+combinators at internal nodes, with a threshold comparison at or near
+the root:
+
+\[\Delta_\phi = \max_{\text{root-to-leaf paths}} \sum_{\text{numeric nodes on path}} \Delta_{\text{node}}\]
+
+The threshold comparison itself is post-processing and adds no
+sensitivity. All noise must be injected at the numeric leaves, before
+Boolean logic is applied.
+
+\textbf{Architecture constraint.} For this to work without leaking
+\(\phi\)'s structure, all leaf-level noise must be calibrated to
+\(\Delta_{\max}\) uniformly, regardless of the specific sub-query's
+actual sensitivity. This is the price of spec privacy: over-noising
+queries with lower sensitivity.
+
+\hypertarget{the-limsup-semantics}{%
+\subsubsection{\texorpdfstring{4.3 The \(\limsup\)
+Semantics}{4.3 The \textbackslash limsup Semantics}}\label{the-limsup-semantics}}
+
+A standard safety specification produces a single Boolean verdict. Under
+noisy observations, this is fragile: a single noise spike causes a false
+alarm; a single noise dip masks a real violation.
+
+Instead, the monitor emits an alarm stream \(v_k \in \{0, 1\}\) at each
+window \(W_k\). The specification is judged by the limit behavior of
+this stream:
+
+\[\text{violation} \iff \limsup_{k \to \infty} v_k = 1 \quad \iff \quad \forall K,\; \exists\, k \geq K : v_k = 1\]
+
+\[\text{no violation} \iff \exists\, K,\; \forall k \geq K : v_k = 0\]
+
+In LTL: \(\square\Diamond\,\text{alarm}\) versus
+\(\Diamond\,\square\,\neg\text{alarm}\). This is a Büchi acceptance
+condition.
+
+\textbf{Why \(\limsup\)?} DP noise is mean-zero and sub-exponential.
+Under no violation, false positives are rare events --- they occur
+finitely often almost surely. Under a genuine persistent violation, the
+signal dominates the noise indefinitely. The \(\limsup\) condition
+separates these two cases almost surely, and the noise washes out under
+it. A single violation is a mishap; what matters is whether the
+violation persists.
+
+\textbf{Why not a one-shot Boolean verdict?} Because it is fragile to
+noise in both directions, and because a single false positive or missed
+detection has disproportionate consequences compared to the long-run
+behavior that actually matters operationally.
+
+\hypertarget{the-persistence-threshold-and-borel-cantelli}{%
+\subsubsection{4.4 The Persistence Threshold and
+Borel-Cantelli}\label{the-persistence-threshold-and-borel-cantelli}}
+
+In practice the infinite condition is approximated by a finite
+persistence threshold \(c\): declare a genuine violation when
+\(v_k = 1\) at least \(c\) times within a tumbling window subsequence of
+size \(w\).
+
+\textbf{Connection to \(\limsup\) via Borel-Cantelli.} Let \(E_n\) be
+the event that the monitor accumulates \(c\) alarms in the \(n\)-th
+tumbling window. Tumbling windows with population turnover guarantee
+that \(E_n\) are independent across \(n\).
+
+Under \(H_0\) (no violation), alarm probability per window is \(p_0\),
+which is small. By the First Borel-Cantelli Lemma, if
+\(\sum_n \Pr[E_n \mid H_0] < \infty\), then \(E_n\) occurs only finitely
+often almost surely. The monitor eventually goes silent.
+
+Under \(H_1\) (genuine violation), alarm probability per window is
+\(p_1 > p_0\). Since \(E_n\) are independent and
+\(\sum_n \Pr[E_n \mid H_1] = \infty\), by the Second Borel-Cantelli
+Lemma, \(E_n\) occurs infinitely often almost surely. The monitor keeps
+firing.
+
+\textbf{Independence requirement.} The Second Borel-Cantelli Lemma
+requires independence of events. This holds here because: tumbling
+windows are disjoint, entities contribute to at most one window, and by
+row independence, different windows' alarms are independent. The
+independence is not assumed globally --- it is derived from the tumbling
+window structure.
+
+The choice of \(c\) must simultaneously satisfy
+\(\sum_n \Pr[E_n \mid H_0] < \infty\) and
+\(\sum_n \Pr[E_n \mid H_1] = \infty\).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{the-mechanism}{%
+\subsection{5. The Mechanism}\label{the-mechanism}}
+
+\hypertarget{parties-and-goals}{%
+\subsubsection{5.1 Parties and Goals}\label{parties-and-goals}}
+
+\textbf{Data source \(\mathcal{S}\):} holds the raw stream. Must not
+learn \(\phi\) (or at least not before \(\mathcal{M}\) has made its
+decision).
+
+\textbf{Monitor \(\mathcal{M}\):} holds \(\phi\) and the persistence
+threshold \(c\). Must not learn raw entity data, only noisy aggregates.
+
+\textbf{Public parameters:} the query class \(\Phi\), the worst-case
+sensitivity \(\Delta_{\max}\), the privacy budget \(\varepsilon\), the
+noise scale \(b = \Delta_{\max}/\varepsilon\), the target false alarm
+rate \(p_0\), the number of cover queries \(m\), and per-domain baseline
+rates (see Section 5.3).
+
+\textbf{Secret parameters:} \(\phi\) specifically (including
+thresholds), \(c\), and all cover query thresholds (held by
+\(\mathcal{M}\)). Raw entity data (held by \(\mathcal{S}\)).
+
+\hypertarget{one-evaluation-round-per-tumbling-window}{%
+\subsubsection{5.2 One Evaluation Round (Per Tumbling
+Window)}\label{one-evaluation-round-per-tumbling-window}}
+
+At each window \(W_n\):
+
+\textbf{Step 1 (\(\mathcal{M}\)):} Send all \(m\) queries --- one real,
+\(m-1\) covers --- to \(\mathcal{S}\) in plain. \(\mathcal{S}\) sees the
+full structure of every query. Note: spec privacy does not come from
+hiding the query structure; it comes from hiding which query is the real
+one, enforced by OT in Step 3.
+
+\textbf{Step 2 (\(\mathcal{S}\)):} Evaluate all \(m\) queries on the raw
+window data. For each query \(i\), add noise:
+
+\[\hat{q}_k^{(i)} = f_i(\sigma_{W_n}) + \eta_k^{(i)}, \qquad \eta_k^{(i)} \sim \text{Lap}\!\left(\frac{\Delta_{\max}}{\varepsilon}\right)\]
+
+Noise is calibrated uniformly to \(\Delta_{\max}\) for all queries,
+regardless of each query's actual sensitivity. This is required for spec
+privacy: if noise scales varied per query, the noise magnitude would be
+a side channel revealing which query is real.
+
+\textbf{Step 3 (OT):} \(\mathcal{S}\) acts as sender with all \(m\)
+noisy results. \(\mathcal{M}\) acts as receiver, selecting index \(j\)
+(the real query). OT guarantees \(\mathcal{S}\) does not learn \(j\).
+
+\textbf{Step 4 (\(\mathcal{M}\)):} Evaluate \(\phi_j\) against
+\(\hat{q}_k^{(j)}\), emit alarm
+\(v_k = \mathbf{1}[\hat{q}_k^{(j)} > \theta_j]\). Increment alarm
+counter if \(v_k = 1\). If counter reaches \(c\), declare violation.
+
+\hypertarget{the-cover-query-construction}{%
+\subsubsection{5.3 The Cover Query
+Construction}\label{the-cover-query-construction}}
+
+\textbf{The key insight.} Trade secrets (thresholds \(\theta\)) become
+secrets because of a priori domain knowledge: the thresholds are
+meaningful precisely because the healthy baseline is known. It is
+therefore not irrational --- and in fact is natural --- to assume
+\(\mathcal{M}\) has access to the healthy-state baseline \(\mu_f\) for
+any query in \(\Phi\), derived from public domain statistics, not from
+private data.
+
+\textbf{Domain assumption.} Under healthy conditions, the aggregate
+\(f(\sigma_{W_n})\) for any query \(f \in \Phi\) has expected value
+\(\mu_f\) derived from a publicly known baseline rate \(\lambda_f\):
+
+\[\mu_f = \lambda_f \cdot w\]
+
+In the hospital: \(\lambda_d\) is the national epidemiological rate for
+diagnosis \(d\). In the bank: \(\lambda_N, \lambda_A, \lambda_F\) are
+published per-tier transaction rates. In geofencing: \(\lambda_z\) is
+the published urban mobility rate for zone \(z\). These are domain
+facts, not observations from private data.
+
+\textbf{Construction.} Let \((f, \theta)\) be the real query. The gap
+between the healthy baseline and the threshold is:
+
+\[\delta_0 = \theta - \mu_f = \theta - \lambda_f \cdot w\]
+
+For cover query \(i\), choose an analogous query \(f_i\) from the same
+structural class (different diagnosis, account tier, or zone) with known
+baseline \(\mu_{f_i} = \lambda_{f_i} \cdot w\). Set the cover threshold:
+
+\[\theta_i = \mu_{f_i} + \delta_0 = \lambda_{f_i} \cdot w + \delta_0 = \theta + (\lambda_{f_i} - \lambda_f) \cdot w\]
+
+This is fully determined by public rates and the secret \(\theta\). Only
+\(\mathcal{M}\) computes \(\theta_i\).
+
+For Boolean combinations (bank example), apply the same construction per
+clause: for each field \(k \in \{1, 2, 3\}\), set
+\(\theta_k^{(i)} = \theta_k + (\lambda_k^{(i)} - \lambda_k) \cdot w\).
+
+\hypertarget{the-threshold-noising-fix}{%
+\subsubsection{5.4 The Threshold Noising
+Fix}\label{the-threshold-noising-fix}}
+
+There is an asymmetry in the protocol: \(\mathcal{S}\) evaluates queries
+on its raw data and therefore knows the precise signal for each query.
+During a genuine violation, the real query fires while cover queries do
+not, immediately revealing the real query's identity to \(\mathcal{S}\)
+regardless of \(c\).
+
+The fix: \(\mathcal{M}\) perturbs all thresholds before sending queries
+to \(\mathcal{S}\):
+
+\[\tilde{\theta}_i = \theta_i + \zeta_i, \qquad \zeta_i \sim \text{Lap}(b')\]
+
+for a noise scale \(b'\) chosen by \(\mathcal{M}\). Now \(\mathcal{S}\)
+evaluates each query against a noisy threshold. The threshold noise
+equalizes firing rates across queries under both \(H_0\) and \(H_1\),
+from \(\mathcal{S}\)'s perspective. The parameters \(b\) (data noise)
+and \(b'\) (threshold noise) must be jointly calibrated to maintain
+\(p_1\) bounded away from \(p_0\) while equalizing firing rates across
+queries.
+
+\textbf{Note:} This fix introduces a second source of randomness that
+hurts detection. The joint calibration of \(b\) and \(b'\) is an open
+problem (Section 8).
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{security-analysis}{%
+\subsection{6. Security Analysis}\label{security-analysis}}
+
+\hypertarget{alarm-probabilities}{%
+\subsubsection{6.1 Alarm Probabilities}\label{alarm-probabilities}}
+
+Fix noise scale \(b = \Delta_{\max}/\varepsilon\). Let the true
+aggregate under \(H_0\) be \(\theta - \delta_0\) (healthy, below
+threshold by margin \(\delta_0 > 0\)) and under \(H_1\) be
+\(\theta + \delta_1\) (violating, above threshold by margin
+\(\delta_1 > 0\)). The margins \(\delta_0\) and \(\delta_1\) need not be
+equal.
+
+\[p_0 = \Pr[\eta > \delta_0] = \tfrac{1}{2} e^{-\delta_0/b}\]
+
+\[p_1 = \Pr[\eta > -\delta_1] = 1 - \tfrac{1}{2} e^{-\delta_1/b}\]
+
+The KL divergence between the two alarm distributions is:
+
+\[D(p_1 \| p_0) = p_1 \log\frac{p_1}{p_0} + (1-p_1)\log\frac{1-p_1}{1-p_0}\]
+
+In the high-signal regime (\(\delta_0/b \gg 1\), \(\delta_1/b \gg 1\)):
+\(p_0 \approx \frac{1}{2}e^{-\delta_0/b} \ll 1\), \(p_1 \approx 1\), and
+\(D(p_1 \| p_0) \approx \delta_0/b\). The bottleneck is
+\(\min(\delta_0, \delta_1)\): the smaller margin determines both
+detectability and false alarm control.
+
+\hypertarget{the-stopping-time}{%
+\subsubsection{6.2 The Stopping Time}\label{the-stopping-time}}
+
+The monitor halts at \(\tau^*\), the number of windows until \(c\)
+alarms accumulate. Under \(H_1\), each window is an independent
+Bernoulli trial with probability \(p_1\):
+
+\[\tau^* \sim \text{NegBin}(c, p_1), \qquad \mathbb{E}[\tau^*] = \frac{c}{p_1}, \qquad \text{Var}(\tau^*) = \frac{c(1-p_1)}{p_1^2}\]
+
+Let \(\ell_k\) be the log-likelihood ratio at window \(k\). Under
+stationary noise and tumbling windows, the \(\ell_k\) are i.i.d. (since
+windows are independent and noise is stationary). Wald's equation
+applies:
+
+\[\mathbb{E}\!\left[\sum_{k=1}^{\tau^*} \ell_k\right] = \mathbb{E}[\tau^*] \cdot \mathbb{E}[\ell_k] = \frac{c}{p_1} \cdot D(p_1 \| p_0)\]
+
+The i.i.d. assumption on \(\ell_k\) holds because: alarms in different
+windows are independent (tumbling windows, row independence), and the
+noise distribution is the same in every window (stationary noise). Both
+conditions are derived from the model, not assumed additionally.
+
+\hypertarget{the-ind-spec-game}{%
+\subsubsection{6.3 The IND-SPEC Game}\label{the-ind-spec-game}}
+
+\textbf{Definition.} The IND-SPEC game proceeds between challenger
+\(\mathcal{M}\) and adversary \(\mathcal{S}\):
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \(\mathcal{M}\) selects real spec \(\phi_j\) and generates \(m-1\)
+  cover queries, all from \(\Phi\) with shared \(\Delta_{\max}\).
+\item
+  At each window \(W_k\), \(\mathcal{S}\) evaluates all \(m\) queries,
+  adds noise, and returns results via OT (as sender). \(\mathcal{S}\)
+  observes all \(m\) noisy alarm streams but not the OT selection index
+  \(j\).
+\item
+  The game halts at random stopping time \(\tau^*\) when \(\mathcal{M}\)
+  accumulates \(c\) alarms on \(\phi_j\).
+\item
+  \(\mathcal{S}\) outputs a guess \(\hat{j} \in \{1, \ldots, m\}\).
+\end{enumerate}
+
+\textbf{Spec privacy} holds if \(\mathcal{S}\)'s advantage is
+negligible:
+
+\[\text{Adv}(\mathcal{S}) = \left|\Pr[\hat{j} = j] - \frac{1}{m}\right| \leq \delta_{\text{spec}}\]
+
+\textbf{Bounding the advantage.} The optimal adversary runs a likelihood
+ratio test --- comparing empirical alarm rates across all \(m\) streams.
+This is optimal by the Neyman-Pearson lemma; any other strategy is
+strictly weaker. If the optimal adversary cannot win, no adversary can.
+
+Since \(\tau^*\) is random, a tail bound is required. By Chernoff bounds
+on the Negative Binomial, for any \(\gamma \in (0,1)\):
+
+\[\Pr\!\left[\tau^* \leq \frac{c}{p_1}(1-\gamma)\right] \leq e^{-c\gamma^2/2}\]
+
+With probability at least \(1 - e^{-c\gamma^2/2}\), the stopping time
+satisfies \(\tau^* \geq \frac{c}{p_1}(1-\gamma)\). Using the
+multi-hypothesis testing error exponent (tighter than a union bound),
+the adversary's advantage satisfies:
+
+\[\text{Adv}(\mathcal{S}) \leq e^{-\frac{c(1-\gamma)}{p_1} \cdot D(p_1 \| p_0) + \log m} + e^{-c\gamma^2/2}\]
+
+The \(\log m\) term appears in the exponent, not as a multiplicative
+factor, because the correct object is multi-hypothesis testing over
+\(m\) streams, not a union bound over \(m-1\) independent tests. For
+negligible advantage:
+
+\[c \gg \frac{p_1 \cdot \log m}{D(p_1 \| p_0)}\]
+
+\hypertarget{theorem-cover-query-validity}{%
+\subsubsection{6.4 Theorem: Cover Query
+Validity}\label{theorem-cover-query-validity}}
+
+\textbf{Theorem.} Let \((f_i, \theta_i)\) be a cover query constructed
+as in Section 5.3, with baseline estimation error
+\(|\epsilon_i| = o(b/\sqrt{c})\). Then
+\(|p_0^{(i)} - p_0| = o(1/\sqrt{c})\), and the cumulative log-likelihood
+drift of cover stream \(i\) relative to any other cover stream is
+\(o(1)\) over \(\tau^*\) steps.
+
+\textbf{Proof.}
+
+The effective margin of cover query \(i\) under healthy conditions is:
+
+\[\delta_0^{(i)} = \theta_i - \mu_{f_i} = \delta_0 + \epsilon_i\]
+
+where \(\epsilon_i = \hat{\mu}_{f_i} - \mu_{f_i}\) is the baseline
+estimation error. By construction, \(\epsilon_i = 0\) exactly when
+baselines are derived analytically (as in our construction), or
+\(|\epsilon_i| = o(b/\sqrt{c})\) in the approximate case.
+
+The false alarm rate of cover query \(i\) is:
+
+\[p_0^{(i)} = \frac{1}{2} e^{-\delta_0^{(i)}/b} = p_0 \cdot e^{-\epsilon_i/b}\]
+
+The deviation from \(p_0\):
+
+\[|p_0^{(i)} - p_0| = p_0 |e^{-\epsilon_i/b} - 1| \leq p_0 \cdot \frac{2|\epsilon_i|}{b}\]
+
+using \(|e^{-x} - 1| \leq 2|x|\) for \(|x| \leq 1\), which holds since
+\(|\epsilon_i|/b \to 0\). Substituting \(|\epsilon_i| = o(b/\sqrt{c})\):
+
+\[|p_0^{(i)} - p_0| = o\!\left(\frac{p_0}{\sqrt{c}}\right) = o\!\left(\frac{1}{\sqrt{c}}\right)\]
+
+For the drift: over \(T = \tau^* = \Theta(c/p_1) = \Theta(c)\) steps,
+the cumulative log-likelihood drift of cover stream \(i\) relative to a
+stream with rate exactly \(p_0\) is:
+
+\[T \cdot D(p_0^{(i)} \| p_0) \leq T \cdot \frac{(p_0^{(i)} - p_0)^2}{p_0} = \Theta(c) \cdot o\!\left(\frac{1}{c}\right) = o(1)\]
+
+using the standard bound \(D(p\|q) \leq (p-q)^2/q\) for distributions
+close in total variation. The drift is \(o(1)\), so cover stream \(i\)
+is statistically indistinguishable from a stream with rate exactly
+\(p_0\) up to \(\tau^*\). \(\square\)
+
+\textbf{Remark.} In our analytic construction (Section 5.3),
+\(\epsilon_i = 0\) exactly (baselines are computed from public rates,
+not estimated). The tolerance condition is satisfied trivially with
+equality, not approximately.
+
+\hypertarget{detectability-condition}{%
+\subsubsection{6.5 Detectability
+Condition}\label{detectability-condition}}
+
+For the monitor to correctly decide the \(\limsup\) condition, \(p_1\)
+must be bounded away from \(p_0\). The bottleneck is:
+
+\[\min(\delta_0, \delta_1) \gtrsim \frac{\Delta_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\]
+
+In words: the smaller of the two margins (healthy-to-threshold and
+violation-to-threshold) must dominate the noise scale
+\(b = \Delta_{\max}/\varepsilon\), compensating for the logarithmic cost
+of cover queries and the persistence requirement.
+
+\hypertarget{the-three-guarantees}{%
+\subsubsection{6.6 The Three Guarantees}\label{the-three-guarantees}}
+
+\textbf{Correctness.} Under \(H_1\), \(\limsup_{k \to \infty} v_k = 1\)
+almost surely. Under \(H_0\), \(\limsup_{k \to \infty} v_k = 0\) almost
+surely. Both follow from Borel-Cantelli on independent tumbling windows
+(Section 4.4). A detectability condition applies:
+\(\min(\delta_0, \delta_1)\) must satisfy Section 6.5.
+
+\textbf{Data privacy.} \(\mathcal{M}\) observes only noisy aggregates
+\(\hat{q}_k^{(j)} = f_j(\sigma_{W_n}) + \eta_k\). By user-level
+\(\varepsilon\)-DP with sensitivity \(\Delta_{\max}\), the joint output
+distribution over all windows is \(\varepsilon\)-indistinguishable
+whether or not any single entity is present.
+
+\textbf{Spec privacy.} \(\mathcal{S}\)'s advantage in identifying
+\(\phi_j\) is negligible up to \(\tau^*\), provided
+\(c \gg \frac{p_1 \log m}{D(p_1 \| p_0)}\). After \(\tau^*\),
+\(\mathcal{M}\) has made its decision and the game is over. Spec privacy
+is a \emph{before-decision} guarantee: \(\phi\) is hidden for exactly as
+long as the monitoring needs it to be. This is the operationally correct
+notion --- the auditor's criterion is protected until the moment of
+action.
+
+\hypertarget{the-joint-viability-condition}{%
+\subsubsection{6.7 The Joint Viability
+Condition}\label{the-joint-viability-condition}}
+
+All three guarantees hold simultaneously when:
+
+\[\frac{p_1 \cdot \log m}{D(p_1 \| p_0)} \ll c \ll \frac{1}{p_0} \cdot \log\frac{1}{\delta_{\text{fp}}}\]
+
+Substituting approximations (\(p_0 \approx \frac{1}{2}e^{-\delta_0/b}\),
+\(p_1 \approx 1\), \(D \approx \delta_0/b\) in the high-signal regime):
+
+Lower bound: \(c \gg \frac{b \log m}{\delta_0}\)
+
+Upper bound:
+\(c \ll 2e^{\delta_0/b} \cdot \log\frac{1}{\delta_{\text{fp}}}\)
+
+The interval is non-empty when \(\delta_0/b \gtrsim \log\log m\) --- a
+mild condition. Moderate signal-to-noise ratio suffices. Increasing
+\(m\) raises the lower bound linearly in \(\log m\) but barely affects
+the upper bound (exponential slack dominates). The condition is
+non-vacuous over a wide parameter regime.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{concrete-instantiations}{%
+\subsection{7. Concrete Instantiations}\label{concrete-instantiations}}
+
+\hypertarget{hospital}{%
+\subsubsection{7.1 Hospital}\label{hospital}}
+
+Real spec: \(\phi = \mathbf{1}[C_w(d^*) > \theta]\). Sensitivity:
+\(\Delta_{\max} = L_{\max}\). Noise scale: \(b = L_{\max}/\varepsilon\).
+Cover generator: for each diagnosis \(d_i \neq d^*\), set
+\(\theta_i = \theta + (\lambda_{d_i} - \lambda_{d^*}) \cdot w\). False
+alarm rates match exactly (\(\epsilon_i = 0\)). Detectability:
+\(\delta \gtrsim \frac{L_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\).
+
+\hypertarget{bank}{%
+\subsubsection{7.2 Bank}\label{bank}}
+
+Real spec:
+\(\phi = \mathbf{1}[N_w > \theta_1 \wedge A_w > \theta_2] \vee \mathbf{1}[F_w > \theta_3]\).
+Sensitivity: \(\Delta_{\max} = L_{\max}(2 + a_{\max})\) due to
+overlapping populations. Cover generator: for each account tier
+\(T_i \neq T^*\), set
+\(\theta_k^{(i)} = \theta_k + (\lambda_k^{(i)} - \lambda_k) \cdot w\)
+per field \(k\). Boolean structure is identical across all covers (same
+AND/OR pattern). False alarm rates match exactly per clause and
+therefore globally.
+
+\hypertarget{geofencing}{%
+\subsubsection{7.3 Geofencing}\label{geofencing}}
+
+Real spec: \(\phi = \mathbf{1}[D_w(z^*) > \theta]\). Sensitivity:
+\(\Delta_{\max} = L_{\max}\). Cover generator: for each zone
+\(z_i \neq z^*\), set
+\(\theta_i = \theta + (\lambda_{z_i} - \lambda_{z^*}) \cdot w\). False
+alarm rates match exactly.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{open-problems}{%
+\subsection{8. Open Problems}\label{open-problems}}
+
+\hypertarget{joint-calibration-of-b-and-b}{%
+\subsubsection{\texorpdfstring{8.1 Joint Calibration of \(b\) and
+\(b'\)}{8.1 Joint Calibration of b and b\textquotesingle{}}}\label{joint-calibration-of-b-and-b}}
+
+The threshold noising fix (Section 5.4) introduces a second noise source
+\(b'\) that equalizes firing rates under both \(H_0\) and \(H_1\) from
+\(\mathcal{S}\)'s perspective. The joint calibration of \(b\) and \(b'\)
+to maintain detectability while equalizing rates has not been worked
+out. This is the most pressing open problem.
+
+\hypertarget{tightness-of-the-ind-spec-bound}{%
+\subsubsection{8.2 Tightness of the IND-SPEC
+Bound}\label{tightness-of-the-ind-spec-bound}}
+
+The advantage bound uses the multi-hypothesis testing exponent. Whether
+this bound is tight --- whether there exists an adversary achieving it
+--- has not been established. A matching lower bound would close this
+gap.
+
+\hypertarget{fairness-spec-sensitivity}{%
+\subsubsection{8.3 Fairness Spec
+Sensitivity}\label{fairness-spec-sensitivity}}
+
+The fairness spec \(\phi_{\text{fair}} = \mathbf{1}[W_k(1) > W_k(3)]\)
+involves a ratio of averages. Ratios require bounded denominators or
+clipping to have finite sensitivity. The sensitivity analysis for this
+spec has not been completed.
+
+\hypertarget{formal-definitions-in-full-generality}{%
+\subsubsection{8.4 Formal Definitions in Full
+Generality}\label{formal-definitions-in-full-generality}}
+
+The population stream model and user-level neighboring relation have
+been described precisely for the fixed-\(L_{\max}\) case. The extension
+to entity-specific trajectory lengths \(\ell_p \leq L_{\max}\) (where
+\(L_{\max}\) is a global bound but individual lengths vary) has not been
+written as a formal definition.
+
+\hypertarget{related-work}{%
+\subsubsection{8.5 Related Work}\label{related-work}}
+
+No related work survey has been conducted. Key connections to situate:
+continual observation (Dwork et al., 2010), Sparse Vector Technique,
+pan-privacy, Büchi automata in formal verification, runtime verification
+literature, and DP for hypothesis testing.
+
+\begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
+
+\hypertarget{decisions-and-alternatives-summary}{%
+\subsection{9. Decisions and Alternatives
+Summary}\label{decisions-and-alternatives-summary}}
+
+This section records every major design decision and why it was made.
+
+\textbf{Tumbling vs.~sliding windows.} Sliding windows create
+correlations across reports (differencing attack). Tumbling windows give
+independence, enabling Borel-Cantelli and keeping sensitivity analysis
+clean. Cost: reduced temporal resolution. Accepted because \(\limsup\)
+semantics does not require per-step verdicts.
+
+\textbf{User-level vs.~event-level DP.} Event-level DP protects
+individual events but not full trajectories. User-level DP protects the
+complete removal of one entity. The latter is semantically correct for
+the hospital/bank/geofencing settings where individual identity, not
+individual events, is what matters.
+
+\textbf{\(\limsup\) vs.~one-shot verdict.} One-shot Boolean verdict is
+fragile to noise. \(\limsup\) semantics exploits the fact that DP noise
+is mean-zero: false positives are finitely rare, genuine violations
+persist. The infinite horizon is handled by the per-row budget
+structure.
+
+\textbf{Stationary noise vs.~growing noise.} The continual observation
+trick gives growing noise (\(O(\log^{1.5} k)\)) with fixed budget. Our
+framework gives stationary noise with per-row budget. Stationary noise
+is better for \(\limsup\) semantics: a genuine violation always
+dominates a fixed noise floor. Growing noise would eventually mask
+marginal violations.
+
+\textbf{Cover queries via OT vs.~garbled circuits.} Full garbled
+circuits would hide \(\phi\)'s structure entirely but are expensive.
+Cover queries with OT hide which query is real at low cost, exploiting
+the fact that \(\mathcal{S}\) evaluates all queries anyway. The residual
+leakage (structure of all \(m\) queries is visible to \(\mathcal{S}\))
+is acceptable because spec privacy comes from hiding the index \(j\),
+not the query structure.
+
+\textbf{Analytic baselines vs.~historical data.} Historical baselines
+are not standard in DP and introduce an external data dependency.
+Analytic baselines derived from public domain rates are cleaner and
+consistent with the DP model. Justified by the observation that trade
+secrets presuppose known baselines --- the threshold is secret precisely
+because the healthy operating point is known.
+
+\textbf{Uniform \(\Delta_{\max}\) vs.~query-specific noise.}
+Query-specific noise scales would be a side channel revealing \(\phi\)'s
+identity. Uniform \(\Delta_{\max}\) eliminates this channel at the cost
+of over-noising lower-sensitivity queries. Both data privacy and spec
+privacy require this uniformity --- it is not redundant.
+
+\textbf{Spec privacy as before-decision guarantee.} Full permanent spec
+privacy is unachievable: once a persistent violation is established, the
+alarm pattern eventually identifies the real query. The before-decision
+guarantee --- \(\phi\) is hidden until \(\mathcal{M}\) acts --- is the
+operationally correct notion and is achievable. The analogy is an
+auditor who does not reveal their criteria until they have enough
+evidence to act.
+
+\end{document}

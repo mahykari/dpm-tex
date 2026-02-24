@@ -1,0 +1,122 @@
+\hypertarget{the-mechanism}{%
+\subsection{5. The Mechanism}\label{the-mechanism}}
+
+\hypertarget{parties-and-goals}{%
+\subsubsection{5.1 Parties and Goals}\label{parties-and-goals}}
+
+\textbf{Data source \(\mathcal{S}\):} holds the raw stream. Must not
+learn \(\phi\) (or at least not before \(\mathcal{M}\) has made its
+decision).
+
+\textbf{Monitor \(\mathcal{M}\):} holds \(\phi\) and the persistence
+threshold \(c\). Must not learn raw entity data, only noisy aggregates.
+
+\textbf{Public parameters:} the query class \(\Phi\), the worst-case
+sensitivity \(\Delta_{\max}\), the privacy budget \(\varepsilon\), the
+noise scale \(b = \Delta_{\max}/\varepsilon\), the target false alarm
+rate \(p_0\), the number of cover queries \(m\), and per-domain baseline
+rates (see Section 5.3).
+
+\textbf{Secret parameters:} \(\phi\) specifically (including
+thresholds), \(c\), and all cover query thresholds (held by
+\(\mathcal{M}\)). Raw entity data (held by \(\mathcal{S}\)).
+
+\hypertarget{one-evaluation-round-per-tumbling-window}{%
+\subsubsection{5.2 One Evaluation Round (Per Tumbling
+Window)}\label{one-evaluation-round-per-tumbling-window}}
+
+At each window \(W_n\):
+
+\textbf{Step 1 (\(\mathcal{M}\)):} Send all \(m\) queries --- one real,
+\(m-1\) covers --- to \(\mathcal{S}\) in plain. \(\mathcal{S}\) sees the
+full structure of every query. Note: spec privacy does not come from
+hiding the query structure; it comes from hiding which query is the real
+one, enforced by OT in Step 3.
+
+\textbf{Step 2 (\(\mathcal{S}\)):} Evaluate all \(m\) queries on the raw
+window data. For each query \(i\), add noise:
+
+\[\hat{q}_k^{(i)} = f_i(\sigma_{W_n}) + \eta_k^{(i)}, \qquad \eta_k^{(i)} \sim \text{Lap}\!\left(\frac{\Delta_{\max}}{\varepsilon}\right)\]
+
+Noise is calibrated uniformly to \(\Delta_{\max}\) for all queries,
+regardless of each query's actual sensitivity. This is required for spec
+privacy: if noise scales varied per query, the noise magnitude would be
+a side channel revealing which query is real.
+
+\textbf{Step 3 (OT):} \(\mathcal{S}\) acts as sender with all \(m\)
+noisy results. \(\mathcal{M}\) acts as receiver, selecting index \(j\)
+(the real query). OT guarantees \(\mathcal{S}\) does not learn \(j\).
+
+\textbf{Step 4 (\(\mathcal{M}\)):} Evaluate \(\phi_j\) against
+\(\hat{q}_k^{(j)}\), emit alarm
+\(v_k = \mathbf{1}[\hat{q}_k^{(j)} > \theta_j]\). Increment alarm
+counter if \(v_k = 1\). If counter reaches \(c\), declare violation.
+
+\hypertarget{the-cover-query-construction}{%
+\subsubsection{5.3 The Cover Query
+Construction}\label{the-cover-query-construction}}
+
+\textbf{The key insight.} Trade secrets (thresholds \(\theta\)) become
+secrets because of a priori domain knowledge: the thresholds are
+meaningful precisely because the healthy baseline is known. It is
+therefore not irrational --- and in fact is natural --- to assume
+\(\mathcal{M}\) has access to the healthy-state baseline \(\mu_f\) for
+any query in \(\Phi\), derived from public domain statistics, not from
+private data.
+
+\textbf{Domain assumption.} Under healthy conditions, the aggregate
+\(f(\sigma_{W_n})\) for any query \(f \in \Phi\) has expected value
+\(\mu_f\) derived from a publicly known baseline rate \(\lambda_f\):
+
+\[\mu_f = \lambda_f \cdot w\]
+
+In the hospital: \(\lambda_d\) is the national epidemiological rate for
+diagnosis \(d\). In the bank: \(\lambda_N, \lambda_A, \lambda_F\) are
+published per-tier transaction rates. In geofencing: \(\lambda_z\) is
+the published urban mobility rate for zone \(z\). These are domain
+facts, not observations from private data.
+
+\textbf{Construction.} Let \((f, \theta)\) be the real query. The gap
+between the healthy baseline and the threshold is:
+
+\[\delta_0 = \theta - \mu_f = \theta - \lambda_f \cdot w\]
+
+For cover query \(i\), choose an analogous query \(f_i\) from the same
+structural class (different diagnosis, account tier, or zone) with known
+baseline \(\mu_{f_i} = \lambda_{f_i} \cdot w\). Set the cover threshold:
+
+\[\theta_i = \mu_{f_i} + \delta_0 = \lambda_{f_i} \cdot w + \delta_0 = \theta + (\lambda_{f_i} - \lambda_f) \cdot w\]
+
+This is fully determined by public rates and the secret \(\theta\). Only
+\(\mathcal{M}\) computes \(\theta_i\).
+
+For Boolean combinations (bank example), apply the same construction per
+clause: for each field \(k \in \{1, 2, 3\}\), set
+\(\theta_k^{(i)} = \theta_k + (\lambda_k^{(i)} - \lambda_k) \cdot w\).
+
+\hypertarget{the-threshold-noising-fix}{%
+\subsubsection{5.4 The Threshold Noising
+Fix}\label{the-threshold-noising-fix}}
+
+There is an asymmetry in the protocol: \(\mathcal{S}\) evaluates queries
+on its raw data and therefore knows the precise signal for each query.
+During a genuine violation, the real query fires while cover queries do
+not, immediately revealing the real query's identity to \(\mathcal{S}\)
+regardless of \(c\).
+
+The fix: \(\mathcal{M}\) perturbs all thresholds before sending queries
+to \(\mathcal{S}\):
+
+\[\tilde{\theta}_i = \theta_i + \zeta_i, \qquad \zeta_i \sim \text{Lap}(b')\]
+
+for a noise scale \(b'\) chosen by \(\mathcal{M}\). Now \(\mathcal{S}\)
+evaluates each query against a noisy threshold. The threshold noise
+equalizes firing rates across queries under both \(H_0\) and \(H_1\),
+from \(\mathcal{S}\)'s perspective. The parameters \(b\) (data noise)
+and \(b'\) (threshold noise) must be jointly calibrated to maintain
+\(p_1\) bounded away from \(p_0\) while equalizing firing rates across
+queries.
+
+\textbf{Note:} This fix introduces a second source of randomness that
+hurts detection. The joint calibration of \(b\) and \(b'\) is an open
+problem (Section 8).
