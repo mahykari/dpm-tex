@@ -2,8 +2,23 @@
 \section{Purpose of This Document}\label{purpose-of-this-document}
 
 This document is a working research draft intended for use across models
-and agentic workflows. It is self-contained: every definition, decision,
+and agentic workflows.  It is self-contained: every definition, decision,
 and construction is explained with enough context that a reader ---
 human or model --- can understand not just what was decided but why, and
-what alternatives were considered and rejected. Mathematical notation is
+what alternatives were considered and rejected.  Mathematical notation is
 used consistently throughout; all expressions are in LaTeX.
+
+The document proceeds as follows.  Section~\ref{motivation-and-scenarios}
+introduces three real-world scenarios that motivate the need for
+differentially private monitoring.
+Sections~\ref{the-stream-model}--\ref{differential-privacy-setup-and-neighboring-relation}
+build the formal data model and privacy definitions required by those
+scenarios.  Section~\ref{specifications-and-the-limsup-semantics}
+defines the specification language and explains why a $\limsup$ semantics
+is the right notion of ``persistent violation'' under noise.
+Section~\ref{the-mechanism} presents the mechanism itself, and
+Section~\ref{security-analysis} proves the three main guarantees ---
+correctness, data privacy, and spec privacy.
+Section~\ref{concrete-instantiations} instantiates the mechanism for
+each motivating scenario, and Section~\ref{open-problems} catalogues
+the problems that remain open.

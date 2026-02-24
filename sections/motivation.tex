@@ -1,27 +1,43 @@
 \section{Motivation and
 Scenarios}\label{motivation-and-scenarios}
 
+The previous section stated that this document develops a framework for
+differentially private monitoring.  Before building any formal
+machinery, we need to understand \emph{why} such a framework is needed
+and \emph{what} it must protect.  This section introduces the problem
+space through three concrete scenarios that will serve as running
+examples throughout the paper.
+
 Runtime verification (RV) is the discipline of checking whether a
-running system satisfies a formal specification. Classically, a monitor
+running system satisfies a formal specification.  Classically, a monitor
 observes the system's output stream and raises an alarm when a property
-is violated. The monitor knows the specification \(\phi\), the system
+is violated.  The monitor knows the specification \(\phi\), the system
 produces data, and the two interact continuously over time.
 
 Differentially private monitoring (DPM) arises when this
-interaction creates privacy problems. There are two distinct privacy
+interaction creates privacy problems.  There are two distinct privacy
 concerns:
 
 \textbf{Data privacy:} The system produces sensitive data --- patient
-records, financial transactions, location traces. The monitor, by
+records, financial transactions, location traces.  The monitor, by
 observing these, learns things it should not.
 
 \textbf{Spec privacy:} The specification \(\phi\) encodes sensitive
 policy --- a regulatory threshold, a fraud detection rule, an
-infrastructure limit. The system, by interacting with the monitor, might
+infrastructure limit.  The system, by interacting with the monitor, might
 infer what \(\phi\) is and game it.
 
-We develop a framework that addresses both simultaneously. The following
-three scenarios motivate the construction.
+We develop a framework that addresses both simultaneously.  The
+separation into two concerns is deliberate: data privacy is a property
+of the noise mechanism (Section~\ref{differential-privacy-setup-and-neighboring-relation}),
+while spec privacy is a property of the protocol structure
+(Section~\ref{the-mechanism}).  Neither implies the other, and both are
+needed in every scenario below.
+
+The following three scenarios motivate the construction.  Each
+introduces a specification as a formal threshold query; these will later
+be shown to belong to a common query class~$\Phi$
+(Section~\ref{the-query-class}).
 
 \subsection{Hospital (Outbreak
 Detection)}\label{hospital-outbreak-detection}
@@ -31,8 +47,10 @@ monitors for disease outbreaks. The regulator's specification is:
 
 \[\phi_{\text{hospital}} = \mathbf{1}\!\left[C_w(d^*) > \theta\right]\]
 
-where \(C_w(d^*)\) is the count of patient-events with diagnosis \(d^*\)
-in window \(W_n\), and \(\theta\) is the outbreak threshold. The
+In words, this specification fires an alarm whenever the count of a
+particular diagnosis in the current window exceeds a fixed threshold.
+Here \(C_w(d^*)\) is the count of patient-events with diagnosis \(d^*\)
+in window \(W_n\), and \(\theta\) is the outbreak threshold.  The
 threshold \(\theta\) is a trade secret: revealing it would allow the
 hospital to suppress or delay diagnoses to stay below it, defeating the
 monitoring purpose.
@@ -52,9 +70,12 @@ is a Boolean combination:
 
 \[\phi_{\text{bank}} = \mathbf{1}\!\left[N_w > \theta_1 \;\wedge\; A_w > \theta_2\right] \;\vee\; \mathbf{1}\!\left[F_w > \theta_3\right]\]
 
-where in window \(W_n\): \(N_w\) is the total transaction count for
-account tier \(T^*\), \(A_w\) is the total transaction amount, and
-\(F_w\) is the foreign-currency transaction count. The thresholds
+This specification is a Boolean combination: it fires when either both
+the transaction count and total amount exceed their respective
+thresholds, or when the foreign-currency count alone exceeds its
+threshold.  In window \(W_n\): \(N_w\) is the total transaction count
+for account tier \(T^*\), \(A_w\) is the total transaction amount, and
+\(F_w\) is the foreign-currency transaction count.  The thresholds
 \(\theta_1, \theta_2, \theta_3\) are trade secrets: a fraudster knowing
 them can structure transactions to avoid all three conditions
 simultaneously.
@@ -73,7 +94,9 @@ specification is:
 
 \[\phi_{\text{geo}} = \mathbf{1}\!\left[D_w(z^*) > \theta\right]\]
 
-where \(D_w(z^*)\) is the count of device-events in zone \(z^*\) during
-window \(W_n\), and \(\theta\) is the capacity threshold. The threshold
-is a trade secret: it discloses exactly how many devices trigger a
-government response, which has security implications.
+This specification fires when the number of devices observed in a
+particular zone exceeds a capacity limit.  Here \(D_w(z^*)\) is the
+count of device-events in zone \(z^*\) during window \(W_n\), and
+\(\theta\) is the capacity threshold.  The threshold is a trade secret:
+it discloses exactly how many devices trigger a government response,
+which has security implications.

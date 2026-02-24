@@ -1,5 +1,12 @@
 \section{The Mechanism}\label{the-mechanism}
 
+Sections~\ref{the-stream-model}--\ref{specifications-and-the-limsup-semantics}
+established the data model, the privacy definition, and the
+specification language.  This section assembles these ingredients into a
+concrete protocol: who holds what information, how a single evaluation
+round works, how cover queries are constructed to hide the real
+specification, and how a subtle asymmetry in the protocol is patched.
+
 \subsection{Parties and Goals}\label{parties-and-goals}
 
 \textbf{Data source \(\mathcal{S}\):} holds the raw stream. Must not
@@ -22,6 +29,11 @@ thresholds), \(c\), and all cover query thresholds (held by
 \subsection{One Evaluation Round (Per Tumbling
 Window)}\label{one-evaluation-round-per-tumbling-window}
 
+Each tumbling window triggers exactly one evaluation round.  The round
+is the atomic unit of the protocol: all privacy and spec-privacy
+guarantees are analysed per round, then composed across rounds via the
+independence structure of Section~\ref{tumbling-windows}.
+
 At each window \(W_n\):
 
 \textbf{Step 1 (\(\mathcal{M}\)):} Send all \(m\) queries --- one real,
@@ -35,14 +47,31 @@ window data. For each query \(i\), add noise:
 
 \[\hat{q}_k^{(i)} = f_i(\sigma_{W_n}) + \eta_k^{(i)}, \qquad \eta_k^{(i)} \sim \text{Lap}\!\left(\frac{\Delta_{\max}}{\varepsilon}\right)\]
 
+Each noisy answer is the true aggregate plus Laplace noise scaled to the
+worst-case sensitivity~\(\Delta_{\max}\).  This is the standard Laplace
+mechanism, applied identically to every query.
+
 Noise is calibrated uniformly to \(\Delta_{\max}\) for all queries,
-regardless of each query's actual sensitivity. This is required for spec
+regardless of each query's actual sensitivity.  This is required for spec
 privacy: if noise scales varied per query, the noise magnitude would be
-a side channel revealing which query is real.
+a side channel revealing which query is real.  The alternative ---
+query-specific noise --- would leak \(\phi\)'s identity to
+\(\mathcal{S}\) through the observable variance of each stream.  Both
+data privacy and spec privacy require this uniformity; it is not
+redundant.
 
 \textbf{Step 3 (OT):} \(\mathcal{S}\) acts as sender with all \(m\)
-noisy results. \(\mathcal{M}\) acts as receiver, selecting index \(j\)
-(the real query). OT guarantees \(\mathcal{S}\) does not learn \(j\).
+noisy results.  \(\mathcal{M}\) acts as receiver, selecting index \(j\)
+(the real query).  OT guarantees \(\mathcal{S}\) does not learn \(j\).
+
+\textbf{Why oblivious transfer rather than garbled circuits?}  Full
+garbled circuits would hide \(\phi\)'s structure entirely, but they are
+computationally expensive --- each evaluation round would require a new
+circuit.  Cover queries with OT achieve the needed guarantee at lower
+cost, exploiting the fact that \(\mathcal{S}\) evaluates all~\(m\)
+queries anyway.  The residual leakage (the structure of all~\(m\)
+queries is visible to \(\mathcal{S}\)) is acceptable because spec
+privacy comes from hiding the index~\(j\), not the query structure.
 
 \textbf{Step 4 (\(\mathcal{M}\)):} Evaluate \(\phi_j\) against
 \(\hat{q}_k^{(j)}\), emit alarm
@@ -52,13 +81,28 @@ counter if \(v_k = 1\). If counter reaches \(c\), declare violation.
 \subsection{The Cover Query
 Construction}\label{the-cover-query-construction}
 
+The OT protocol hides which query \(\mathcal{M}\) selects, but to be
+effective, the \(m-1\) cover queries must be statistically
+indistinguishable from the real one.  This subsection explains how cover
+queries are constructed so that their alarm streams match the real
+query's healthy-state behaviour.
+
 \textbf{The key insight.} Trade secrets (thresholds \(\theta\)) become
-secrets because of a priori domain knowledge: the thresholds are
-meaningful precisely because the healthy baseline is known. It is
+secrets because of \emph{a priori} domain knowledge: the thresholds are
+meaningful precisely because the healthy baseline is known.  It is
 therefore not irrational --- and in fact is natural --- to assume
 \(\mathcal{M}\) has access to the healthy-state baseline \(\mu_f\) for
 any query in \(\Phi\), derived from public domain statistics, not from
 private data.
+
+\textbf{Why analytic baselines rather than historical data?}  Historical
+baselines would require access to past private data, introducing an
+external data dependency that is not standard in DP and would
+complicate the privacy analysis.  Analytic baselines derived from public
+domain rates are cleaner: they are consistent with the DP model and
+require no additional privacy accounting.  The justification is that
+trade secrets presuppose known baselines --- the threshold is secret
+precisely because the healthy operating point is known.
 
 \textbf{Domain assumption.} Under healthy conditions, the aggregate
 \(f(\sigma_{W_n})\) for any query \(f \in \Phi\) has expected value
@@ -66,25 +110,33 @@ private data.
 
 \[\mu_f = \lambda_f \cdot w\]
 
-In the hospital: \(\lambda_d\) is the national epidemiological rate for
-diagnosis \(d\). In the bank: \(\lambda_N, \lambda_A, \lambda_F\) are
-published per-tier transaction rates. In geofencing: \(\lambda_z\) is
-the published urban mobility rate for zone \(z\). These are domain
-facts, not observations from private data.
+That is, the expected aggregate under healthy conditions is the product
+of the public rate and the window size.  In the hospital:
+\(\lambda_d\) is the national epidemiological rate for diagnosis \(d\).
+In the bank: \(\lambda_N, \lambda_A, \lambda_F\) are published per-tier
+transaction rates.  In geofencing: \(\lambda_z\) is the published urban
+mobility rate for zone \(z\).  These are domain facts, not observations
+from private data.
 
-\textbf{Construction.} Let \((f, \theta)\) be the real query. The gap
+\textbf{Construction.} Let \((f, \theta)\) be the real query.  The gap
 between the healthy baseline and the threshold is:
 
 \[\delta_0 = \theta - \mu_f = \theta - \lambda_f \cdot w\]
 
-For cover query \(i\), choose an analogous query \(f_i\) from the same
-structural class (different diagnosis, account tier, or zone) with known
-baseline \(\mu_{f_i} = \lambda_{f_i} \cdot w\). Set the cover threshold:
+This margin~\(\delta_0\) measures how far the healthy aggregate sits
+below the alarm threshold; it determines the false-alarm rate
+(Section~\ref{alarm-probabilities}).  For cover query \(i\), choose an
+analogous query \(f_i\) from the same structural class (different
+diagnosis, account tier, or zone) with known baseline
+\(\mu_{f_i} = \lambda_{f_i} \cdot w\).  Set the cover threshold:
 
 \[\theta_i = \mu_{f_i} + \delta_0 = \lambda_{f_i} \cdot w + \delta_0 = \theta + (\lambda_{f_i} - \lambda_f) \cdot w\]
 
-This is fully determined by public rates and the secret \(\theta\). Only
-\(\mathcal{M}\) computes \(\theta_i\).
+The cover threshold is chosen so that the gap between the cover query's
+healthy baseline and its threshold equals~\(\delta_0\), exactly matching
+the real query's false-alarm rate.  This is fully determined by public
+rates and the secret \(\theta\).  Only \(\mathcal{M}\) computes
+\(\theta_i\).
 
 For Boolean combinations (bank example), apply the same construction per
 clause: for each field \(k \in \{1, 2, 3\}\), set
@@ -93,25 +145,38 @@ clause: for each field \(k \in \{1, 2, 3\}\), set
 \subsection{The Threshold Noising
 Fix}\label{the-threshold-noising-fix}
 
-There is an asymmetry in the protocol: \(\mathcal{S}\) evaluates queries
-on its raw data and therefore knows the precise signal for each query.
-During a genuine violation, the real query fires while cover queries do
-not, immediately revealing the real query's identity to \(\mathcal{S}\)
-regardless of \(c\).
+The cover query construction matches false-alarm rates under healthy
+conditions, but there is an asymmetry in the protocol that the
+construction does not address.
+
+\(\mathcal{S}\) evaluates queries on its raw data and therefore knows
+the precise signal for each query.  During a genuine violation, the real
+query fires while cover queries do not, immediately revealing the real
+query's identity to \(\mathcal{S}\) regardless of \(c\).
 
 The fix: \(\mathcal{M}\) perturbs all thresholds before sending queries
 to \(\mathcal{S}\):
 
 \[\tilde{\theta}_i = \theta_i + \zeta_i, \qquad \zeta_i \sim \text{Lap}(b')\]
 
-for a noise scale \(b'\) chosen by \(\mathcal{M}\). Now \(\mathcal{S}\)
-evaluates each query against a noisy threshold. The threshold noise
-equalizes firing rates across queries under both \(H_0\) and \(H_1\),
-from \(\mathcal{S}\)'s perspective. The parameters \(b\) (data noise)
-and \(b'\) (threshold noise) must be jointly calibrated to maintain
-\(p_1\) bounded away from \(p_0\) while equalizing firing rates across
-queries.
+Each threshold is independently perturbed by Laplace noise with
+scale~\(b'\), chosen by \(\mathcal{M}\).  Now \(\mathcal{S}\) evaluates
+each query against a noisy threshold.  The threshold noise equalises
+firing rates across queries under both \(H_0\) and \(H_1\), from
+\(\mathcal{S}\)'s perspective.  The parameters \(b\) (data noise) and
+\(b'\) (threshold noise) must be jointly calibrated to maintain \(p_1\)
+bounded away from \(p_0\) while equalising firing rates across queries.
+
+\textbf{Spec privacy as a before-decision guarantee.}  Full permanent
+spec privacy is unachievable: once a persistent violation is
+established, the alarm pattern eventually identifies the real query.
+The guarantee that \emph{is} achievable --- and operationally correct
+--- is that \(\phi\) remains hidden until \(\mathcal{M}\) has
+accumulated enough evidence to act.  The analogy is an auditor who does
+not reveal their criteria until they have enough evidence to act.  This
+is formalised in the IND-SPEC game
+(Section~\ref{the-ind-spec-game}).
 
 \textbf{Note:} This fix introduces a second source of randomness that
-hurts detection. The joint calibration of \(b\) and \(b'\) is an open
-problem (Section 8).
+hurts detection.  The joint calibration of \(b\) and \(b'\) is an open
+problem (Section~\ref{open-problems}).

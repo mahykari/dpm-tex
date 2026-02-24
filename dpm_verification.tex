@@ -1,0 +1,516 @@
+\documentclass{article}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{parskip}
+
+% \geometry{margin=1in}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{definition}{Definition}
+\newtheorem{claim}{Claim}
+
+\title{Automated Verification and Sanity Checks for dpm}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section*{Purpose of This Document}
+
+This is a standalone section intended for use with an agentic workflow
+tasked with mechanized verification, prototyping, and simulation of the
+dpm framework.
+It is self-contained.
+The reader should treat it as a specification of what needs to be
+checked, how, and why --- not as a description of completed work.
+
+The parent document (\texttt{dpm\_draft.tex}) contains the full
+construction and proofs.
+This document identifies which claims in that construction are amenable
+to automated checking and specifies the appropriate tool for each.
+
+\section*{Context: What We Are Checking}
+
+The dpm framework has three layers of claims.
+
+\textbf{Algebraic claims.}
+Closed-form expressions for $p_0$, $p_1$, $D(p_1 \| p_0)$,
+sensitivity propagation, the cover query construction,
+and the feasibility of the joint viability condition at
+concrete parameter values.
+These involve symbolic manipulation and should be verified by a
+computer algebra system (CAS).
+
+\textbf{Probabilistic claims.}
+Borel-Cantelli convergence, stopping time distribution,
+IND-SPEC advantage bound, boundary behavior near the
+detectability threshold, and behavior at the edges of the
+feasible parameter regime.
+These should be checked by simulation.
+
+\textbf{Structural and logical claims.}
+The IND-SPEC game definition, the correctness of the neighboring
+relation, the DP guarantee, and the Borel-Cantelli argument itself.
+These are formal logical claims that could in principle be
+mechanized in a proof assistant.
+
+Each layer has a different tool and a different standard of confidence.
+
+% -----------------------------------------------------------------
+\section{Tier 1: CAS Checks (SymPy)}
+% -----------------------------------------------------------------
+
+All of the following should be verified symbolically.
+Define all quantities as symbolic variables and verify that the
+equalities and inequalities hold.
+
+\subsection*{Check 1.1: Alarm probability formulas}
+
+Given $\eta \sim \mathrm{Lap}(b)$ with $b = \Delta_{\max}/\varepsilon$,
+verify:
+\[
+  p_0 = \Pr[\eta > \delta_0] = \tfrac{1}{2} e^{-\delta_0/b}
+  \qquad
+  p_1 = \Pr[\eta > -\delta_1] = 1 - \tfrac{1}{2} e^{-\delta_1/b}
+\]
+These follow from the Laplace CDF.
+Verify them symbolically by integrating the Laplace density
+$\frac{1}{2b}e^{-|x|/b}$ over the appropriate range.
+
+\subsection*{Check 1.2: Cover query false alarm rate matching}
+
+Given the cover threshold construction
+\[
+  \theta_i = \theta + (\lambda_{f_i} - \lambda_f) \cdot w
+\]
+and healthy-state means
+$\mu_f = \lambda_f \cdot w$,
+$\mu_{f_i} = \lambda_{f_i} \cdot w$,
+verify symbolically:
+\[
+  \delta_0^{(i)} = \theta_i - \mu_{f_i} = \delta_0
+\]
+and therefore $p_0^{(i)} = p_0$ exactly.
+This is the load-bearing claim of the cover construction
+and should be verified without handwaving.
+
+\subsection*{Check 1.3: The tolerance bound derivation}
+
+Verify the inequality $|e^{-x} - 1| \leq 2|x|$ for $|x| \leq 1$
+symbolically via Taylor expansion.
+Verify the derivation:
+\[
+  |p_0^{(i)} - p_0|
+  = p_0 \left|e^{-\epsilon_i/b} - 1\right|
+  \leq \frac{2p_0 |\epsilon_i|}{b}
+\]
+and confirm that under $|\epsilon_i| = o(b/\sqrt{c})$
+this gives $|p_0^{(i)} - p_0| = o(1/\sqrt{c})$.
+
+\subsection*{Check 1.4: KL divergence approximations}
+
+Verify the asymptotic approximation
+$D(p_1 \| p_0) \approx \delta_0/b$
+in the regime $\delta_0/b \gg 1$, $\delta_1/b \gg 1$
+by expanding the KL divergence symbolically and taking the limit.
+Confirm that $\min(\delta_0, \delta_1)$ is the bottleneck.
+
+\subsection*{Check 1.5: Joint viability condition (symbolic)}
+
+Given
+$p_0 \approx \frac{1}{2}e^{-\delta_0/b}$,
+$p_1 \approx 1$,
+$D \approx \delta_0/b$,
+verify symbolically that the condition
+\[
+  \frac{b \log m}{\delta_0}
+  \;\ll\; c \;\ll\;
+  2e^{\delta_0/b} \log\frac{1}{\delta_{\mathrm{fp}}}
+\]
+is non-vacuous when $\delta_0/b \gtrsim \log\log m$.
+Specifically: exhibit symbolic expressions for $\delta_0$ and $b$
+such that the left side is strictly less than the right side.
+
+\subsection*{Check 1.6: Sensitivity propagation for the bank spec}
+
+Given sub-queries $N_w$, $A_w$, $F_w$ over overlapping populations
+with individual sensitivities
+$\Delta_N = L_{\max}$,
+$\Delta_A = a_{\max} \cdot L_{\max}$,
+$\Delta_F = L_{\max}$,
+verify:
+\[
+  \Delta_{\max}
+  = \Delta_N + \Delta_A + \Delta_F
+  = L_{\max}(2 + a_{\max})
+\]
+under sequential composition, and confirm this matches the global
+sensitivity rule (max path sum of leaf sensitivities).
+
+\subsection*{Check 1.7: Feasibility of the viability condition
+at concrete parameters}
+
+Check~1.5 shows the viability window is symbolically non-empty.
+This check verifies it contains a useful value of $c$ at
+realistic parameter values.
+
+Fix a target maximum persistence threshold $c_{\max}$
+representing the largest operationally acceptable value
+(suggested: $c_{\max} \in \{20, 50, 100\}$).
+Sweep over the following parameter grid:
+\begin{itemize}
+  \item $\varepsilon \in \{0.1, 0.5, 1.0, 2.0\}$
+  \item $L_{\max} \in \{1, 5, 10, 50\}$
+  \item $\delta_0,\, \delta_1 \in \{0.5b, b, 2b, 5b\}$
+        where $b = L_{\max}/\varepsilon$
+  \item $m \in \{3, 5, 10, 20\}$
+  \item $\delta_{\mathrm{fp}} \in \{0.01, 0.05, 0.1\}$
+\end{itemize}
+For each combination, compute the lower and upper bounds on $c$
+and check whether the interval contains an integer
+$\leq c_{\max}$.
+Report the fraction of parameter combinations that are feasible
+at each $c_{\max}$.
+
+\textit{Expected result:}
+feasibility increases with $\varepsilon$, $\delta_0$, $\delta_1$
+and decreases with $L_{\max}$ and $m$.
+Combinations where $\delta_0/b \gtrsim \log\log m$ should always
+be feasible.
+Any combination that is symbolically viable but requires
+$c > 100$ should be flagged as a problematic operating regime.
+
+\subsection*{Check 1.8: Minimum $m$ for target spec privacy}
+
+$m$ appears in the viability condition but there is no check
+specifying how large $m$ needs to be to achieve a target
+advantage bound $\delta_{\mathrm{spec}}$.
+
+Given $\delta_{\mathrm{spec}} \in \{0.01, 0.05, 0.1\}$,
+fix $c$ at a feasible value from Check~1.7 and solve for the
+minimum $m$ such that:
+\[
+  e^{-\frac{c(1-\gamma)}{p_1} \cdot D(p_1\|p_0) + \log m}
+  + e^{-c\gamma^2/2}
+  \leq \delta_{\mathrm{spec}}
+\]
+Optimize over $\gamma \in (0,1)$ for each parameter combination.
+Report the minimum $m$ as a function of
+$(\varepsilon, L_{\max}, \delta_0, \delta_1, c)$.
+
+\textit{Expected result:}
+minimum $m$ is small (single digits) for strong signals
+and grows logarithmically as the signal weakens.
+Any regime requiring $m > 50$ should be flagged as
+operationally questionable.
+
+\subsection*{Checks 1.9 and 1.10 (placeholders):
+Threshold noising calibration}
+
+These checks address the threshold noising fix
+(Section~5.4 of \texttt{dpm\_draft.tex}),
+which introduces a second noise source $b'$.
+The joint calibration of $b$ and $b'$ is currently an
+open problem.
+These checks should be implemented once that calibration
+is resolved.
+The workflow should treat their absence as a blocking
+open problem.
+
+\textbf{Check 1.9.}
+Verify symbolically that the effective alarm probabilities
+$p_0'$ and $p_1'$ under combined noise $(b, b')$ satisfy:
+\[
+  p_1' - p_0' \geq p_1 - p_0 - f(b')
+\]
+for an explicit degradation function $f(b') \to 0$
+as $b' \to 0$.
+This confirms that threshold noising degrades detection
+gracefully.
+
+\textbf{Check 1.10.}
+Verify symbolically that the firing rate of each cover query
+under $H_1$, as seen by $\mathcal{S}$ after threshold noising,
+is within $o(1/\sqrt{c})$ of the real query's firing rate.
+This is the $H_1$ analogue of Checks~1.2 and~1.3.
+
+\paragraph{Recommended tool.}
+SymPy (Python).
+A single Python script can run all checks and report pass/fail.
+Checks~1.9 and~1.10 should be stubbed out as failing until
+the open problem is resolved.
+
+% -----------------------------------------------------------------
+\section{Tier 2: Empirical Simulation}
+% -----------------------------------------------------------------
+
+\paragraph{Purpose.}
+The probabilistic claims are asymptotic.
+Simulation checks that the predictions are accurate at finite,
+realistic parameter values, that the viable regime is reachable,
+and that behavior degrades gracefully at its boundaries.
+
+\subsection*{Simulation 2.1: Alarm rate calibration}
+
+Fix
+$\varepsilon \in \{0.1, 0.5, 1.0\}$,
+$L_{\max} \in \{1, 5, 10\}$,
+$\delta \in \{0.5b, b, 2b, 5b\}$.
+For each combination, run $N = 10000$ independent windows.
+Sample $\eta \sim \mathrm{Lap}(b)$ and compute the empirical alarm
+rate under $H_0$ and $H_1$.
+Compare to theoretical $p_0$ and $p_1$.
+
+\textit{Expected result:}
+empirical rates converge to theoretical values.
+Systematic deviation indicates an error in Check~1.1.
+
+\subsection*{Simulation 2.2: Stopping time distribution}
+
+Fix
+$c \in \{5, 10, 20, 50\}$,
+$p_1 \in \{0.3, 0.5, 0.7, 0.9\}$.
+Simulate $\tau^* \sim \mathrm{NegBin}(c, p_1)$ empirically
+by running alarm trials until $c$ successes.
+Compare empirical mean and variance to:
+\[
+  \mathbb{E}[\tau^*] = \frac{c}{p_1}
+  \qquad
+  \mathrm{Var}(\tau^*) = \frac{c(1-p_1)}{p_1^2}
+\]
+
+\textit{Expected result:}
+empirical moments match theoretical moments to within
+$O(1/\sqrt{N})$.
+
+\subsection*{Simulation 2.3: Borel-Cantelli convergence}
+
+Fix $c$, $p_0$, $p_1$ such that the joint viability condition
+holds.
+Simulate the alarm stream for $K = 1000$ windows under both
+$H_0$ and $H_1$.
+Count the number of windows in which $c$ alarms accumulate
+under each hypothesis.
+
+\textit{Expected result:}
+under $H_0$, the count stabilizes for large $K$.
+Under $H_1$, it grows linearly with $K$.
+
+\subsection*{Simulation 2.4: IND-SPEC adversarial advantage}
+
+Fix $m \in \{3, 5, 10, 20\}$ and $c$, $p_0$, $p_1$
+satisfying the viability condition.
+Simulate the optimal adversary (maximum likelihood over $m$ streams)
+over $\tau^*$ steps.
+Estimate advantage by repeating the game $N = 1000$ times and
+computing $|\Pr[\hat{j} = j] - 1/m|$.
+
+\textit{Expected result:}
+advantage is bounded by
+\[
+  e^{-\frac{c(1-\gamma)}{p_1} \cdot D(p_1\|p_0) + \log m}
+  + e^{-c\gamma^2/2}
+\]
+Increasing $c$ above the threshold
+$c \gg p_1 \log m / D(p_1\|p_0)$
+should drive advantage toward zero.
+
+\subsection*{Simulation 2.5: Cover query indistinguishability}
+
+Fix the analytic cover construction with concrete domain parameters.
+Simulate $m$ alarm streams: one at rate $p_1$
+and $m-1$ at rate $p_0$.
+Run the optimal adversary and confirm advantage matches
+Simulation~2.4.
+Then introduce artificial baseline mismatch
+$|\epsilon_i| = \alpha/\sqrt{c}$ for varying $\alpha$
+and verify that advantage degrades gracefully as $\alpha$
+increases past the tolerance threshold.
+
+\subsection*{Simulation 2.6: Empirical minimum $m$}
+
+Independently of Check~1.8, simulate the IND-SPEC game
+and measure empirical advantage as a function of $m$
+for fixed $c$, $p_0$, $p_1$.
+Confirm that the empirical minimum $m$ achieving
+$\delta_{\mathrm{spec}}$ matches the theoretical prediction
+from Check~1.8 to within simulation variance.
+
+\subsection*{Simulation 2.7 (placeholder):
+Joint threshold noise calibration sweep}
+
+Once $b'$ is characterized, sweep over
+$(b, b', \delta_0, \delta_1)$ and simulate both the
+detection rate and the IND-SPEC advantage.
+Report the Pareto frontier of
+$(b',\, \text{detection latency},\, \delta_{\mathrm{spec}})$.
+Blocked on the open problem in Checks~1.9 and~1.10.
+
+\subsection*{Simulation 2.8: Behavior at the detectability
+boundary}
+
+Sweep $\delta = \delta_0 = \delta_1$ from $0$ to $5b$
+in fine increments.
+For each $\delta$, simulate the monitor and measure:
+\begin{itemize}
+  \item False positive rate (windows where $c$ alarms
+        accumulate under $H_0$)
+  \item Detection latency (expected windows until $c$ alarms
+        accumulate under $H_1$)
+\end{itemize}
+Identify the empirical detectability threshold and confirm
+it matches the theoretical condition
+$\min(\delta_0, \delta_1) \gtrsim b \cdot \log m / c$.
+
+\textit{Expected result:}
+a sharp but continuous transition around the theoretical
+threshold.
+A discontinuous jump would indicate the bound is not tight.
+
+\subsection*{Simulation 2.9: Behavior at the boundary of the
+$c$ window}
+
+Fix domain parameters at a feasible combination from
+Check~1.7.
+Set $c$ at the lower bound, the midpoint, and the upper bound
+of the feasible window.
+For each, measure false positive rate and IND-SPEC advantage.
+
+\textit{Expected result:}
+\begin{itemize}
+  \item At the lower bound: spec privacy is marginal
+        but detection is reliable.
+  \item At the upper bound: spec privacy is strong
+        but false positive rate approaches
+        $\delta_{\mathrm{fp}}$.
+  \item At the midpoint: both are comfortably satisfied.
+\end{itemize}
+
+\paragraph{Recommended tool.}
+Python with NumPy and SciPy.
+Simulation~2.7 should be stubbed out as blocked until
+the open problem is resolved.
+
+% -----------------------------------------------------------------
+\section{Tier 3: Mechanized Proof (Lean 4)}
+% -----------------------------------------------------------------
+
+\paragraph{Scope.}
+The goal is to mechanize the small, well-defined logical core
+that the rest of the argument rests on.
+
+\begin{claim}[The neighboring relation is well-defined]
+The user-level neighboring relation
+\[
+  \sigma_{\mathrm{orig}} \sim \sigma_{\mathrm{neig}}
+  \;\iff\;
+  \exists\, p^* :
+  \sigma_{\mathrm{orig}, p} = \sigma_{\mathrm{neig}, p}
+  \;\forall\, p \neq p^*
+  \;\wedge\;
+  \sigma_{\mathrm{orig}, p^*},\,
+  \sigma_{\mathrm{neig}, p^*}
+  \text{ arbitrary}
+\]
+is a valid symmetric relation.
+\end{claim}
+
+\textit{What to mechanize:}
+Define the stream type as a list of events ordered by timestamp.
+Define the sub-stream $\sigma_p$ as the filter of events
+belonging to entity $p$.
+Prove symmetry: if $\sigma_{\mathrm{orig}} \sim \sigma_{\mathrm{neig}}$
+then $\sigma_{\mathrm{neig}} \sim \sigma_{\mathrm{orig}}$.
+
+\textit{Why this is worth doing:}
+The time-ordered merge definition was identified as a gap in the
+original construction.
+Formalizing the stream type ensures the definition is not
+subtly broken.
+
+\begin{claim}[Sensitivity of the sum query]
+For $f(\sigma) = \sum_p f_p(\sigma_p)$ with
+$\|f_p\|_\infty \leq L_{\max}$,
+the global sensitivity satisfies $\Delta_f \leq L_{\max}$, where
+\[
+  \Delta_f
+  = \sup_{\sigma_{\mathrm{orig}} \sim \sigma_{\mathrm{neig}}}
+    |f(\sigma_{\mathrm{orig}}) - f(\sigma_{\mathrm{neig}})|
+\]
+\end{claim}
+
+\textit{What to mechanize:}
+Prove that under the user-level neighboring relation,
+removing one entity changes $f$ by at most $L_{\max}$.
+The proof is a triangle inequality argument but requires
+the neighboring relation from Claim~1.
+
+\textit{Why this is worth doing:}
+This is the foundational sensitivity claim that all noise
+calibration depends on.
+
+\begin{claim}[Stretch goal: Laplace mechanism satisfies
+$\varepsilon$-DP]
+Given $\Delta_f \leq L_{\max}$ and
+$\eta \sim \mathrm{Lap}(\Delta_{\max}/\varepsilon)$,
+the mechanism $\mathcal{M}(\sigma) = f(\sigma) + \eta$
+satisfies $\varepsilon$-DP.
+\end{claim}
+
+This is a standard result.
+If Mathlib4 provides it, the cost is low.
+If not, mechanizing from scratch is deferred.
+
+\paragraph{Recommended tool.}
+Lean~4 with Mathlib4.
+Claims 1 and 2 are the minimum viable scope.
+Claim~3 is a stretch goal contingent on library availability.
+
+% -----------------------------------------------------------------
+\section*{Execution Order and Dependencies}
+% -----------------------------------------------------------------
+
+\textbf{Tier~1} should run first.
+It is fast, catches algebraic errors, and validates symbolic
+foundations before simulation or proof is attempted.
+If any non-placeholder CAS check fails, the corresponding
+simulation or mechanized proof is meaningless.
+
+\textbf{Tier~2} follows after Tier~1 passes.
+It validates that asymptotic theory is meaningful at finite
+parameters, that the viable regime is reachable, and that
+behavior degrades gracefully at the boundaries.
+
+\textbf{Tier~3} follows after Tier~2 passes.
+Claims 1 and 2 are the minimum viable scope.
+Claim~3 is contingent on library support.
+
+\textbf{Placeholder items} (Checks~1.9, 1.10 and
+Simulation~2.7) are blocked on the open problem of joint
+calibration of $b$ and $b'$.
+The workflow should flag these as unresolved and revisit
+them once Section~5.4 of \texttt{dpm\_draft.tex} is completed.
+
+% -----------------------------------------------------------------
+\section*{What This Does Not Cover}
+% -----------------------------------------------------------------
+
+The IND-SPEC advantage bound uses the multi-hypothesis testing
+error exponent.
+Mechanizing this would require a formalization of the
+Chernoff-Stein lemma, which is a substantial undertaking
+and is not in scope.
+Simulation~2.4 provides empirical confidence instead.
+
+The Borel-Cantelli argument could in principle be mechanized
+but requires a formalization of probability theory on infinite
+sequences.
+This is a large dependency and is not in scope.
+
+\end{document}

@@ -1,31 +1,43 @@
 \section{The Stream Model}\label{the-stream-model}
 
+The motivating scenarios share a common shape: a population of entities
+emits a stream of events over time, and a monitor must evaluate a
+specification on that stream.  Before defining privacy or
+specifications, we need a precise data model.  This section formalises
+the stream, introduces tumbling windows as the temporal unit of
+analysis, and states the independence assumption that makes the later
+Borel--Cantelli argument work.
+
 \subsection{Entities and
 Trajectories}\label{entities-and-trajectories}
 
-The data source is a population of entities. Each entity \(p\)
+The data source is a population of entities.  Each entity \(p\)
 contributes a trajectory of timestamped events:
 
 \[\sigma_p = (x_{p,1}, \dots, x_{p,\ell_p})\]
 
-where each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\) carries a
-timestamp \(t_{p,i}\) and a domain-specific payload (diagnosis,
-transaction amount, location ping, etc.). The trajectory length
-satisfies \(\ell_p \leq L_{\max}\) per tumbling window (defined below).
-Entities are mortal in the relevant sense: patients are discharged,
-accounts close, devices leave zones. Each entity contributes finitely
-within any window.
+That is, entity~\(p\)'s trajectory is the ordered sequence of all events
+it produces.  Each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\)
+carries a timestamp \(t_{p,i}\) and a domain-specific payload
+(diagnosis, transaction amount, location ping, etc.).  The trajectory
+length satisfies \(\ell_p \leq L_{\max}\) per tumbling window (defined
+below).  Entities are mortal in the relevant sense: patients are
+discharged, accounts close, devices leave zones.  Each entity
+contributes finitely within any window.
 
 The global stream is a time-ordered merge of all entity trajectories:
 
 \[\sigma = \operatorname{merge}_t\!\left(\{\sigma_p\}_{p \in U}\right)\]
 
-where \(\operatorname{merge}_t\) produces the unique sequence containing
-all events ordered by non-decreasing timestamp. This is a formal
-definition, not a set union: the ordering is essential for runtime
-verification semantics and for the Borel-Cantelli argument.
+This expression says that the global stream is the unique sequence
+obtained by interleaving every entity's events in non-decreasing
+timestamp order.  The operator \(\operatorname{merge}_t\) produces the
+unique sequence containing all events ordered by non-decreasing
+timestamp.  This is a formal definition, not a set union: the ordering
+is essential for runtime verification semantics and for the
+Borel--Cantelli argument.
 
-\textbf{Why not a set union?} A set union is unordered. Runtime
+\textbf{Why not a set union?} A set union is unordered.  Runtime
 verification depends critically on the order of events --- a sliding
 window, a Büchi condition, or any temporal property is undefined over an
 unordered collection.
@@ -37,43 +49,61 @@ The stream is partitioned into non-overlapping windows of fixed duration
 
 \[W_1 = [1, w],\quad W_2 = [w+1, 2w],\quad \ldots\]
 
-Each entity contributes at most \(L_{\max}\) events per window. All
-queries are evaluated independently on each window. This yields two
-critical properties:
+Each window covers a contiguous, non-overlapping block of~\(w\)
+timesteps; together they tile the entire timeline without gaps or
+overlaps.  Each entity contributes at most \(L_{\max}\) events per
+window.  All queries are evaluated independently on each window.  This
+yields two critical properties:
 
 First, independence across windows: since entities contribute
 independently and windows are disjoint, the data in \(W_n\) is
 independent of the data in \(W_m\) for \(n \neq m\) (under the
-row-independence assumption stated below). This is required for the
-Borel-Cantelli argument.
+row-independence assumption stated below).  This is required for the
+Borel--Cantelli argument that distinguishes persistent violations from
+transient noise (Section~\ref{the-persistence-threshold-and-borel-cantelli}).
 
 Second, stationary noise: since each window is evaluated independently
-with fresh noise, the noise level does not grow over time.
+with fresh noise, the noise level does not grow over time.  This
+property is essential for the \(\limsup\) semantics --- a genuine
+violation must always dominate the noise floor, which would be
+impossible if the noise grew with the number of windows.
 
-\textbf{Why not sliding windows?} Overlapping windows create
-correlations between adjacent reports. An adversary observing two
-overlapping windows can compute their difference, partially canceling
-the noise and leaking individual events. The differencing attack is
-fundamental and cannot be resolved without either growing the noise with
-window size or using pan-privacy --- both are prohibitive. Tumbling
-windows avoid this entirely.
+\textbf{Why tumbling windows rather than sliding windows?}  Sliding
+windows would give finer temporal resolution, but they create
+correlations between adjacent reports.  An adversary observing two
+overlapping windows can compute their difference, partially cancelling
+the noise and leaking individual events.  This differencing attack is
+fundamental: it cannot be resolved without either growing the noise with
+the window size or resorting to pan-privacy, both of which are
+prohibitive.  Tumbling windows avoid the problem entirely by ensuring
+disjoint time ranges.  The cost is reduced temporal resolution, which is
+acceptable because the \(\limsup\) semantics
+(Section~\ref{the-limsup-semantics}) does not require per-step verdicts.
 
-\textbf{Why not the continual observation trick?} The binary tree
+\textbf{Why not the continual observation trick?}  The binary tree
 mechanism (Dwork et al., 2010) allows releasing a noisy running sum at
 every timestep with total budget \(\varepsilon\) and noise growing as
-\(O(\log^{1.5} k)\). This is an established technique but not new. Our
-framework's novelty comes from the combination of user-level DP,
-\(\limsup\) semantics, and spec privacy --- not from the noise injection
-mechanism itself.
+\(O(\log^{1.5} k)\).  This is an established technique, but its noise
+grows with time.  Our framework instead uses stationary noise with a
+per-row budget: each entity arriving in a window spends a fresh budget
+independent of all past entities.  Stationary noise is strictly better
+for the \(\limsup\) semantics, because a genuine violation always
+dominates a fixed noise floor, whereas growing noise would eventually
+mask marginal violations.  The novelty of our framework comes from
+combining user-level DP, \(\limsup\) semantics, and spec privacy ---
+not from the noise injection mechanism itself.
 
 \subsection{Row Independence}\label{row-independence}
 
+The two properties above --- window independence and stationary noise
+--- rest on one further assumption about the data itself.
+
 We assume entity trajectories are independent: no entity's presence or
-behavior is caused by or correlated with another's. This is the standard
-assumption in all differential privacy work on tabular data. It is not
-specific to our construction.
+behavior is caused by or correlated with another's.  This is the
+standard assumption in all differential privacy work on tabular data.
+It is not specific to our construction.
 
 The assumption has known limitations in the hospital setting (family
-members may arrive together; outbreaks create correlations). Addressing
+members may arrive together; outbreaks create correlations).  Addressing
 correlated DP is an open problem in the field and is declared out of
 scope here, not silently assumed away.

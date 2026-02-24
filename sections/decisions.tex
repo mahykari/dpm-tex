@@ -1,58 +1,25 @@
 \section{Decisions and Alternatives
 Summary}\label{decisions-and-alternatives-summary}
 
-This section records every major design decision and why it was made.
+The rationale for each major design choice is discussed inline where the
+choice is introduced.  For reference, the following table collects every
+decision and points to the section where it is justified.
 
-\textbf{Tumbling vs.~sliding windows.} Sliding windows create
-correlations across reports (differencing attack). Tumbling windows give
-independence, enabling Borel-Cantelli and keeping sensitivity analysis
-clean. Cost: reduced temporal resolution. Accepted because \(\limsup\)
-semantics does not require per-step verdicts.
-
-\textbf{User-level vs.~event-level DP.} Event-level DP protects
-individual events but not full trajectories. User-level DP protects the
-complete removal of one entity. The latter is semantically correct for
-the hospital/bank/geofencing settings where individual identity, not
-individual events, is what matters.
-
-\textbf{\(\limsup\) vs.~one-shot verdict.} One-shot Boolean verdict is
-fragile to noise. \(\limsup\) semantics exploits the fact that DP noise
-is mean-zero: false positives are finitely rare, genuine violations
-persist. The infinite horizon is handled by the per-row budget
-structure.
-
-\textbf{Stationary noise vs.~growing noise.} The continual observation
-trick gives growing noise (\(O(\log^{1.5} k)\)) with fixed budget. Our
-framework gives stationary noise with per-row budget. Stationary noise
-is better for \(\limsup\) semantics: a genuine violation always
-dominates a fixed noise floor. Growing noise would eventually mask
-marginal violations.
-
-\textbf{Cover queries via OT vs.~garbled circuits.} Full garbled
-circuits would hide \(\phi\)'s structure entirely but are expensive.
-Cover queries with OT hide which query is real at low cost, exploiting
-the fact that \(\mathcal{S}\) evaluates all queries anyway. The residual
-leakage (structure of all \(m\) queries is visible to \(\mathcal{S}\))
-is acceptable because spec privacy comes from hiding the index \(j\),
-not the query structure.
-
-\textbf{Analytic baselines vs.~historical data.} Historical baselines
-are not standard in DP and introduce an external data dependency.
-Analytic baselines derived from public domain rates are cleaner and
-consistent with the DP model. Justified by the observation that trade
-secrets presuppose known baselines --- the threshold is secret precisely
-because the healthy operating point is known.
-
-\textbf{Uniform \(\Delta_{\max}\) vs.~query-specific noise.}
-Query-specific noise scales would be a side channel revealing \(\phi\)'s
-identity. Uniform \(\Delta_{\max}\) eliminates this channel at the cost
-of over-noising lower-sensitivity queries. Both data privacy and spec
-privacy require this uniformity --- it is not redundant.
-
-\textbf{Spec privacy as before-decision guarantee.} Full permanent spec
-privacy is unachievable: once a persistent violation is established, the
-alarm pattern eventually identifies the real query. The before-decision
-guarantee --- \(\phi\) is hidden until \(\mathcal{M}\) acts --- is the
-operationally correct notion and is achievable. The analogy is an
-auditor who does not reveal their criteria until they have enough
-evidence to act.
+\begin{itemize}\tightlist
+\item \textbf{Tumbling vs.\ sliding windows} ---
+  Section~\ref{tumbling-windows}.
+\item \textbf{User-level vs.\ event-level DP} ---
+  Section~\ref{the-neighboring-relation-user-level-dp}.
+\item \textbf{$\limsup$ vs.\ one-shot verdict} ---
+  Section~\ref{the-limsup-semantics}.
+\item \textbf{Stationary noise vs.\ growing noise} ---
+  Sections~\ref{tumbling-windows} and~\ref{the-limsup-semantics}.
+\item \textbf{Cover queries via OT vs.\ garbled circuits} ---
+  Section~\ref{one-evaluation-round-per-tumbling-window}.
+\item \textbf{Analytic baselines vs.\ historical data} ---
+  Section~\ref{the-cover-query-construction}.
+\item \textbf{Uniform $\Delta_{\max}$ vs.\ query-specific noise} ---
+  Section~\ref{one-evaluation-round-per-tumbling-window}.
+\item \textbf{Spec privacy as before-decision guarantee} ---
+  Section~\ref{the-threshold-noising-fix}.
+\end{itemize}

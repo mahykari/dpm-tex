@@ -1,42 +1,66 @@
 \section{Open Problems}\label{open-problems}
 
+The framework is complete in the sense that all three guarantees are
+stated and proved, but several problems remain open.  This section
+catalogues them in rough order of urgency.  The first --- joint
+calibration of the two noise parameters --- is the most pressing because
+it affects the practical viability of the threshold noising fix
+(Section~\ref{the-threshold-noising-fix}).
+
 \subsection{\texorpdfstring{Joint Calibration of \(b\) and
 \(b'\)}{Joint Calibration of b and b\textquotesingle{}}}\label{joint-calibration-of-b-and-b}
 
-The threshold noising fix (Section 5.4) introduces a second noise source
-\(b'\) that equalizes firing rates under both \(H_0\) and \(H_1\) from
-\(\mathcal{S}\)'s perspective. The joint calibration of \(b\) and \(b'\)
-to maintain detectability while equalizing rates has not been worked
-out. This is the most pressing open problem.
+The threshold noising fix (Section~\ref{the-threshold-noising-fix})
+introduces a second noise source \(b'\) that equalises firing rates
+under both \(H_0\) and \(H_1\) from \(\mathcal{S}\)'s perspective.  The
+joint calibration of \(b\) and \(b'\) to maintain detectability while
+equalising rates has not been worked out.  This is the most pressing
+open problem: without it, the threshold noising fix is a design sketch
+rather than a concrete algorithm.
 
 \subsection{Tightness of the IND-SPEC
 Bound}\label{tightness-of-the-ind-spec-bound}
 
-The advantage bound uses the multi-hypothesis testing exponent. Whether
+The spec-privacy guarantee
+(Theorem~\ref{thm:spec-privacy}) provides an upper bound on the
+adversary's advantage.
+
+The advantage bound uses the multi-hypothesis testing exponent.  Whether
 this bound is tight --- whether there exists an adversary achieving it
---- has not been established. A matching lower bound would close this
-gap.
+--- has not been established.  A matching lower bound would close this
+gap and confirm that the IND-SPEC game cannot be won more cheaply than
+the current analysis suggests.
 
 \subsection{Fairness Spec
 Sensitivity}\label{fairness-spec-sensitivity}
 
+The framework currently handles threshold queries on bounded sums
+(Section~\ref{the-query-class}).  Extending it to ratio-based
+specifications requires additional care.
+
 The fairness spec \(\phi_{\text{fair}} = \mathbf{1}[W_k(1) > W_k(3)]\)
-involves a ratio of averages. Ratios require bounded denominators or
-clipping to have finite sensitivity. The sensitivity analysis for this
+involves a ratio of averages.  Ratios require bounded denominators or
+clipping to have finite sensitivity.  The sensitivity analysis for this
 spec has not been completed.
 
 \subsection{Formal Definitions in Full
 Generality}\label{formal-definitions-in-full-generality}
 
+The current definitions assume a fixed trajectory-length bound
+\(L_{\max}\) per window.  Relaxing this would broaden applicability.
+
 The population stream model and user-level neighboring relation have
-been described precisely for the fixed-\(L_{\max}\) case. The extension
+been described precisely for the fixed-\(L_{\max}\) case.  The extension
 to entity-specific trajectory lengths \(\ell_p \leq L_{\max}\) (where
 \(L_{\max}\) is a global bound but individual lengths vary) has not been
 written as a formal definition.
 
 \subsection{Related Work}\label{related-work}
 
-No related work survey has been conducted. Key connections to situate:
+Situating this framework in the existing literature is necessary before
+submission.
+
+No related work survey has been conducted.  Key connections to situate:
 continual observation (Dwork et al., 2010), Sparse Vector Technique,
 pan-privacy, Büchi automata in formal verification, runtime verification
 literature, and DP for hypothesis testing.

@@ -1,6 +1,17 @@
 \section{Differential Privacy: Setup and Neighboring
 Relation}\label{differential-privacy-setup-and-neighboring-relation}
 
+With the stream model in place, we can now state precisely what
+``privacy'' means in this context.  The stream contains sensitive
+entity-level data, and the monitor will repeatedly query it; we need a
+formal guarantee that these queries do not reveal too much about any
+single entity.  Differential privacy provides exactly this, but its
+strength depends on the choice of \emph{neighboring relation} --- the
+definition of what counts as one person's data.  This section introduces
+the standard DP definition, selects the appropriate neighboring
+relation, and explains why the infinite-horizon setting does not break
+the privacy budget.
+
 \subsection{Standard DP}\label{standard-dp}
 
 A randomized mechanism \(\mathcal{M}\) is \(\varepsilon\)-differentially
@@ -9,8 +20,15 @@ of neighboring inputs and all output sets \(S\):
 
 \[\Pr[\mathcal{M}(\sigma_{\text{orig}}) \in S] \leq e^\varepsilon \cdot \Pr[\mathcal{M}(\sigma_{\text{neig}}) \in S]\]
 
+This inequality says that the output distributions of the mechanism on
+any two neighboring inputs are multiplicatively close: no observer can
+reliably distinguish which of the two inputs was used.  The parameter
+\(\varepsilon\) controls the strength of the guarantee; smaller
+\(\varepsilon\) means tighter indistinguishability.
+
 The neighboring relation encodes what counts as ``one person's data.''
-Its choice has semantic content.
+Its choice has semantic content --- it determines what the guarantee
+actually protects.
 
 \subsection{The Neighboring Relation: User-Level
 DP}\label{the-neighboring-relation-user-level-dp}
@@ -26,43 +44,69 @@ entity \(p^*\) such that:
 
 \[\sigma_{\text{orig}, p} = \sigma_{\text{neig}, p} \quad \forall\, p \neq p^* \qquad \text{and} \qquad \sigma_{\text{orig}, p^*},\, \sigma_{\text{neig}, p^*} \text{ arbitrary}\]
 
-including one being empty (the entity not present at all). The guarantee
-is: the monitor's output is \(\varepsilon\)-indistinguishable whether or
-not any single entity was ever present in the stream.
+This condition says that two streams are neighbors whenever they differ
+in at most one entity's complete trajectory --- including the case where
+the entity is present in one stream and entirely absent from the other.
+The guarantee is: the monitor's output is
+\(\varepsilon\)-indistinguishable whether or not any single entity was
+ever present in the stream.
+
+\textbf{Why user-level rather than event-level DP?}  Event-level DP
+protects individual events but not full trajectories.  In the hospital,
+bank, and geofencing settings, the sensitive quantity is the entity's
+identity and participation, not any single event in isolation.
+User-level DP protects the complete removal of one entity, which is the
+semantically correct unit of protection for these scenarios.  The cost
+is higher sensitivity (up to \(L_{\max}\) per entity rather than~\(1\)
+per event), which means more noise, but this is the price of a
+meaningful guarantee.
 
 \textbf{Sensitivity under user-level DP.} For a query
 \(f(\sigma) = \sum_p f_p(\sigma_p)\) where each \(f_p\) satisfies
 \(\|f_p\|_\infty \leq L_{\max}\), removing one entity changes \(f\) by
-at most \(L_{\max}\). So \(\Delta_f \leq L_{\max}\).
+at most \(L_{\max}\).  So \(\Delta_f \leq L_{\max}\).  This bound on
+the sensitivity is what determines the noise scale in the mechanism
+(Section~\ref{one-evaluation-round-per-tumbling-window}).
 
 \subsection{Aggregates Do Not Kill User-Level
 Privacy}\label{aggregates-do-not-kill-user-level-privacy}
 
-A natural concern: since aggregate queries touch many rows
-simultaneously, does user-level DP still hold? Yes, because DP is a
-per-individual guarantee, not a per-query guarantee. It does not claim
-to hide all rows simultaneously. It claims that any single entity's
-complete removal has negligible effect on the output distribution. The
-noise is calibrated to the sensitivity \(\Delta_f\), which measures how
-much one entity's removal can change the aggregate --- not how many
-entities the query touches.
+A natural concern arises at this point: since the specifications in
+Section~\ref{motivation-and-scenarios} are aggregate queries that touch
+many rows simultaneously, does user-level DP still hold?
 
-The correct framing: the table has no global privacy budget. Each entity
-has its own independent budget \(\varepsilon\). New entities arrive with
-fresh budget, unaffected by all past entities. This holds because
-entities are independent (Section 2.3).
+Yes, because DP is a per-individual guarantee, not a per-query
+guarantee.  It does not claim to hide all rows simultaneously.  It
+claims that any single entity's complete removal has negligible effect on
+the output distribution.  The noise is calibrated to the sensitivity
+\(\Delta_f\), which measures how much one entity's removal can change
+the aggregate --- not how many entities the query touches.
+
+The correct framing: the table has no global privacy budget.  Each
+entity has its own independent budget \(\varepsilon\).  New entities
+arrive with fresh budget, unaffected by all past entities.  This holds
+because entities are independent
+(Section~\ref{row-independence}).
 
 \subsection{The Infinite Horizon Problem and Its
 Resolution}\label{the-infinite-horizon-problem-and-its-resolution}
 
+The monitoring problem is inherently infinite-horizon: the stream never
+ends, and the monitor runs indefinitely.  This creates a standard
+tension with differential privacy.
+
 Naive sequential composition of DP mechanisms over an infinite stream
-exhausts the privacy budget. For \(n\) steps each costing
+exhausts the privacy budget.  For \(n\) steps each costing
 \(\varepsilon_n\), the total cost is \(\sum_{n} \varepsilon_n\), which
 diverges.
 
-The resolution is structural: user-level DP with tumbling windows gives
-stationary noise. Each new entity within a window spends its own fresh
-\(\varepsilon\), independent of all past entities. The stream grows
-without bound but privacy accounting is local to each entity's
-contribution within its window. The infinite stream is no problem
-because each window is a fresh independent experiment.
+The resolution is structural, not algorithmic: user-level DP with
+tumbling windows gives stationary noise.  Each new entity within a
+window spends its own fresh \(\varepsilon\), independent of all past
+entities.  The stream grows without bound but privacy accounting is
+local to each entity's contribution within its window.  The infinite
+stream is no problem because each window is a fresh independent
+experiment.  This is the payoff of the tumbling-window design from
+Section~\ref{tumbling-windows}: the same structural choice that gives
+window independence for the Borel--Cantelli argument also gives
+per-entity budget independence for privacy.
