@@ -1,6 +1,6 @@
-\subsection{The Mechanism}\label{the-mechanism}
+\section{The Mechanism}\label{the-mechanism}
 
-\subsubsection{Parties and Goals}\label{parties-and-goals}
+\subsection{Parties and Goals}\label{parties-and-goals}
 
 \textbf{Data source \(\mathcal{S}\):} holds the raw stream. Must not
 learn \(\phi\) (or at least not before \(\mathcal{M}\) has made its
@@ -19,7 +19,7 @@ rates (see Section 5.3).
 thresholds), \(c\), and all cover query thresholds (held by
 \(\mathcal{M}\)). Raw entity data (held by \(\mathcal{S}\)).
 
-\subsubsection{One Evaluation Round (Per Tumbling
+\subsection{One Evaluation Round (Per Tumbling
 Window)}\label{one-evaluation-round-per-tumbling-window}
 
 At each window \(W_n\):
@@ -49,7 +49,7 @@ noisy results. \(\mathcal{M}\) acts as receiver, selecting index \(j\)
 \(v_k = \mathbf{1}[\hat{q}_k^{(j)} > \theta_j]\). Increment alarm
 counter if \(v_k = 1\). If counter reaches \(c\), declare violation.
 
-\subsubsection{The Cover Query
+\subsection{The Cover Query
 Construction}\label{the-cover-query-construction}
 
 \textbf{The key insight.} Trade secrets (thresholds \(\theta\)) become
@@ -90,7 +90,7 @@ For Boolean combinations (bank example), apply the same construction per
 clause: for each field \(k \in \{1, 2, 3\}\), set
 \(\theta_k^{(i)} = \theta_k + (\lambda_k^{(i)} - \lambda_k) \cdot w\).
 
-\subsubsection{The Threshold Noising
+\subsection{The Threshold Noising
 Fix}\label{the-threshold-noising-fix}
 
 There is an asymmetry in the protocol: \(\mathcal{S}\) evaluates queries

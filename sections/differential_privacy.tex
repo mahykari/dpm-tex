@@ -1,7 +1,7 @@
-\subsection{Differential Privacy: Setup and Neighboring
+\section{Differential Privacy: Setup and Neighboring
 Relation}\label{differential-privacy-setup-and-neighboring-relation}
 
-\subsubsection{Standard DP}\label{standard-dp}
+\subsection{Standard DP}\label{standard-dp}
 
 A randomized mechanism \(\mathcal{M}\) is \(\varepsilon\)-differentially
 private with respect to a neighboring relation \(\sim\) if for all pairs
@@ -12,7 +12,7 @@ of neighboring inputs and all output sets \(S\):
 The neighboring relation encodes what counts as ``one person's data.''
 Its choice has semantic content.
 
-\subsubsection{The Neighboring Relation: User-Level
+\subsection{The Neighboring Relation: User-Level
 DP}\label{the-neighboring-relation-user-level-dp}
 
 Since each entity contributes multiple events, event-level DP
@@ -35,7 +35,7 @@ not any single entity was ever present in the stream.
 \(\|f_p\|_\infty \leq L_{\max}\), removing one entity changes \(f\) by
 at most \(L_{\max}\). So \(\Delta_f \leq L_{\max}\).
 
-\subsubsection{Aggregates Do Not Kill User-Level
+\subsection{Aggregates Do Not Kill User-Level
 Privacy}\label{aggregates-do-not-kill-user-level-privacy}
 
 A natural concern: since aggregate queries touch many rows
@@ -52,7 +52,7 @@ has its own independent budget \(\varepsilon\). New entities arrive with
 fresh budget, unaffected by all past entities. This holds because
 entities are independent (Section 2.3).
 
-\subsubsection{The Infinite Horizon Problem and Its
+\subsection{The Infinite Horizon Problem and Its
 Resolution}\label{the-infinite-horizon-problem-and-its-resolution}
 
 Naive sequential composition of DP mechanisms over an infinite stream
