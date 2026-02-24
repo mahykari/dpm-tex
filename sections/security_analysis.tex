@@ -1,8 +1,6 @@
-\hypertarget{security-analysis}{%
-\subsection{6. Security Analysis}\label{security-analysis}}
+\subsection{Security Analysis}\label{security-analysis}
 
-\hypertarget{alarm-probabilities}{%
-\subsubsection{6.1 Alarm Probabilities}\label{alarm-probabilities}}
+\subsubsection{Alarm Probabilities}\label{alarm-probabilities}
 
 Fix noise scale \(b = \Delta_{\max}/\varepsilon\). Let the true
 aggregate under \(H_0\) be \(\theta - \delta_0\) (healthy, below
@@ -25,8 +23,7 @@ In the high-signal regime (\(\delta_0/b \gg 1\), \(\delta_1/b \gg 1\)):
 \(\min(\delta_0, \delta_1)\): the smaller margin determines both
 detectability and false alarm control.
 
-\hypertarget{the-stopping-time}{%
-\subsubsection{6.2 The Stopping Time}\label{the-stopping-time}}
+\subsubsection{The Stopping Time}\label{the-stopping-time}
 
 The monitor halts at \(\tau^*\), the number of windows until \(c\)
 alarms accumulate. Under \(H_1\), each window is an independent
@@ -46,8 +43,7 @@ windows are independent (tumbling windows, row independence), and the
 noise distribution is the same in every window (stationary noise). Both
 conditions are derived from the model, not assumed additionally.
 
-\hypertarget{the-ind-spec-game}{%
-\subsubsection{6.3 The IND-SPEC Game}\label{the-ind-spec-game}}
+\subsubsection{The IND-SPEC Game}\label{the-ind-spec-game}
 
 \textbf{Definition.} The IND-SPEC game proceeds between challenger
 \(\mathcal{M}\) and adversary \(\mathcal{S}\):
@@ -99,9 +95,8 @@ negligible advantage:
 
 \[c \gg \frac{p_1 \cdot \log m}{D(p_1 \| p_0)}\]
 
-\hypertarget{theorem-cover-query-validity}{%
-\subsubsection{6.4 Theorem: Cover Query
-Validity}\label{theorem-cover-query-validity}}
+\subsubsection{Theorem: Cover Query
+Validity}\label{theorem-cover-query-validity}
 
 \textbf{Theorem.} Let \((f_i, \theta_i)\) be a cover query constructed
 as in Section 5.3, with baseline estimation error
@@ -150,9 +145,8 @@ is statistically indistinguishable from a stream with rate exactly
 not estimated). The tolerance condition is satisfied trivially with
 equality, not approximately.
 
-\hypertarget{detectability-condition}{%
-\subsubsection{6.5 Detectability
-Condition}\label{detectability-condition}}
+\subsubsection{Detectability
+Condition}\label{detectability-condition}
 
 For the monitor to correctly decide the \(\limsup\) condition, \(p_1\)
 must be bounded away from \(p_0\). The bottleneck is:
@@ -164,8 +158,7 @@ violation-to-threshold) must dominate the noise scale
 \(b = \Delta_{\max}/\varepsilon\), compensating for the logarithmic cost
 of cover queries and the persistence requirement.
 
-\hypertarget{the-three-guarantees}{%
-\subsubsection{6.6 The Three Guarantees}\label{the-three-guarantees}}
+\subsubsection{The Three Guarantees}\label{the-three-guarantees}
 
 \textbf{Correctness.} Under \(H_1\), \(\limsup_{k \to \infty} v_k = 1\)
 almost surely. Under \(H_0\), \(\limsup_{k \to \infty} v_k = 0\) almost
@@ -188,9 +181,8 @@ long as the monitoring needs it to be. This is the operationally correct
 notion --- the auditor's criterion is protected until the moment of
 action.
 
-\hypertarget{the-joint-viability-condition}{%
-\subsubsection{6.7 The Joint Viability
-Condition}\label{the-joint-viability-condition}}
+\subsubsection{The Joint Viability
+Condition}\label{the-joint-viability-condition}
 
 All three guarantees hold simultaneously when:
 

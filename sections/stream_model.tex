@@ -1,9 +1,7 @@
-\hypertarget{the-stream-model}{%
-\subsection{2. The Stream Model}\label{the-stream-model}}
+\subsection{The Stream Model}\label{the-stream-model}
 
-\hypertarget{entities-and-trajectories}{%
-\subsubsection{2.1 Entities and
-Trajectories}\label{entities-and-trajectories}}
+\subsubsection{Entities and
+Trajectories}\label{entities-and-trajectories}
 
 The data source is a population of entities. Each entity \(p\)
 contributes a trajectory of timestamped events:
@@ -32,8 +30,7 @@ verification depends critically on the order of events --- a sliding
 window, a Büchi condition, or any temporal property is undefined over an
 unordered collection.
 
-\hypertarget{tumbling-windows}{%
-\subsubsection{2.2 Tumbling Windows}\label{tumbling-windows}}
+\subsubsection{Tumbling Windows}\label{tumbling-windows}
 
 The stream is partitioned into non-overlapping windows of fixed duration
 \(w\) timesteps:
@@ -69,8 +66,7 @@ framework's novelty comes from the combination of user-level DP,
 \(\limsup\) semantics, and spec privacy --- not from the noise injection
 mechanism itself.
 
-\hypertarget{row-independence}{%
-\subsubsection{2.3 Row Independence}\label{row-independence}}
+\subsubsection{Row Independence}\label{row-independence}
 
 We assume entity trajectories are independent: no entity's presence or
 behavior is caused by or correlated with another's. This is the standard

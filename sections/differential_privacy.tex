@@ -1,9 +1,7 @@
-\hypertarget{differential-privacy-setup-and-neighboring-relation}{%
-\subsection{3. Differential Privacy: Setup and Neighboring
-Relation}\label{differential-privacy-setup-and-neighboring-relation}}
+\subsection{Differential Privacy: Setup and Neighboring
+Relation}\label{differential-privacy-setup-and-neighboring-relation}
 
-\hypertarget{standard-dp}{%
-\subsubsection{3.1 Standard DP}\label{standard-dp}}
+\subsubsection{Standard DP}\label{standard-dp}
 
 A randomized mechanism \(\mathcal{M}\) is \(\varepsilon\)-differentially
 private with respect to a neighboring relation \(\sim\) if for all pairs
@@ -14,9 +12,8 @@ of neighboring inputs and all output sets \(S\):
 The neighboring relation encodes what counts as ``one person's data.''
 Its choice has semantic content.
 
-\hypertarget{the-neighboring-relation-user-level-dp}{%
-\subsubsection{3.2 The Neighboring Relation: User-Level
-DP}\label{the-neighboring-relation-user-level-dp}}
+\subsubsection{The Neighboring Relation: User-Level
+DP}\label{the-neighboring-relation-user-level-dp}
 
 Since each entity contributes multiple events, event-level DP
 (protecting one event) is semantically insufficient --- it does not
@@ -38,9 +35,8 @@ not any single entity was ever present in the stream.
 \(\|f_p\|_\infty \leq L_{\max}\), removing one entity changes \(f\) by
 at most \(L_{\max}\). So \(\Delta_f \leq L_{\max}\).
 
-\hypertarget{aggregates-do-not-kill-user-level-privacy}{%
-\subsubsection{3.3 Aggregates Do Not Kill User-Level
-Privacy}\label{aggregates-do-not-kill-user-level-privacy}}
+\subsubsection{Aggregates Do Not Kill User-Level
+Privacy}\label{aggregates-do-not-kill-user-level-privacy}
 
 A natural concern: since aggregate queries touch many rows
 simultaneously, does user-level DP still hold? Yes, because DP is a
@@ -56,9 +52,8 @@ has its own independent budget \(\varepsilon\). New entities arrive with
 fresh budget, unaffected by all past entities. This holds because
 entities are independent (Section 2.3).
 
-\hypertarget{the-infinite-horizon-problem-and-its-resolution}{%
-\subsubsection{3.4 The Infinite Horizon Problem and Its
-Resolution}\label{the-infinite-horizon-problem-and-its-resolution}}
+\subsubsection{The Infinite Horizon Problem and Its
+Resolution}\label{the-infinite-horizon-problem-and-its-resolution}
 
 Naive sequential composition of DP mechanisms over an infinite stream
 exhausts the privacy budget. For \(n\) steps each costing

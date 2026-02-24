@@ -1,9 +1,7 @@
-\hypertarget{specifications-and-the-limsup-semantics}{%
-\subsection{\texorpdfstring{4. Specifications and the \(\limsup\)
-Semantics}{4. Specifications and the \textbackslash limsup Semantics}}\label{specifications-and-the-limsup-semantics}}
+\subsection{\texorpdfstring{Specifications and the \(\limsup\)
+Semantics}{Specifications and the \textbackslash limsup Semantics}}\label{specifications-and-the-limsup-semantics}
 
-\hypertarget{the-query-class}{%
-\subsubsection{4.1 The Query Class}\label{the-query-class}}
+\subsubsection{The Query Class}\label{the-query-class}
 
 We restrict to the following class of specifications.
 
@@ -19,9 +17,8 @@ This class covers all three motivating scenarios. The hospital, bank,
 and geofencing specs are all threshold queries on sums over entity
 trajectories within a window.
 
-\hypertarget{boolean-combinations-and-sensitivity}{%
-\subsubsection{4.2 Boolean Combinations and
-Sensitivity}\label{boolean-combinations-and-sensitivity}}
+\subsubsection{Boolean Combinations and
+Sensitivity}\label{boolean-combinations-and-sensitivity}
 
 The bank spec involves a Boolean combination over overlapping
 populations. When sub-queries share entities, they cannot be composed in
@@ -47,9 +44,8 @@ Boolean logic is applied.
 actual sensitivity. This is the price of spec privacy: over-noising
 queries with lower sensitivity.
 
-\hypertarget{the-limsup-semantics}{%
-\subsubsection{\texorpdfstring{4.3 The \(\limsup\)
-Semantics}{4.3 The \textbackslash limsup Semantics}}\label{the-limsup-semantics}}
+\subsubsection{\texorpdfstring{The \(\limsup\)
+Semantics}{The \textbackslash limsup Semantics}}\label{the-limsup-semantics}
 
 A standard safety specification produces a single Boolean verdict. Under
 noisy observations, this is fragile: a single noise spike causes a false
@@ -80,9 +76,8 @@ noise in both directions, and because a single false positive or missed
 detection has disproportionate consequences compared to the long-run
 behavior that actually matters operationally.
 
-\hypertarget{the-persistence-threshold-and-borel-cantelli}{%
-\subsubsection{4.4 The Persistence Threshold and
-Borel-Cantelli}\label{the-persistence-threshold-and-borel-cantelli}}
+\subsubsection{The Persistence Threshold and
+Borel-Cantelli}\label{the-persistence-threshold-and-borel-cantelli}
 
 In practice the infinite condition is approximated by a finite
 persistence threshold \(c\): declare a genuine violation when
