@@ -19,11 +19,29 @@ contributes a trajectory of timestamped events:
 That is, entity~\(p\)'s trajectory is the ordered sequence of all events
 it produces.  Each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\)
 carries a timestamp \(t_{p,i}\) and a domain-specific payload
-(diagnosis, transaction amount, location ping, etc.).  The trajectory
-length satisfies \(\ell_p \leq L_{\max}\) per tumbling window (defined
-below).  Entities are mortal in the relevant sense: patients are
-discharged, accounts close, devices leave zones.  Each entity
-contributes finitely within any window.
+(diagnosis, transaction amount, location ping, etc.).
+
+\textbf{Single-window confinement.}  We assume that each entity's
+entire trajectory falls within a single tumbling window (defined below):
+entity~\(p\) contributes at most \(\ell_p \leq L_{\max}\) events, all
+of which have timestamps in the same window~\(W_n\).  Entities are
+mortal in the relevant sense: patients are discharged, accounts close,
+devices leave zones.  This assumption is critical for two reasons.
+First, it gives the privacy proof its key step: since each entity
+affects at most one window's output, no composition across windows is
+needed and the per-window \(\varepsilon\) is the entity's total privacy
+cost (Theorem~\ref{thm:data-privacy}).  Second, it ensures that
+removing an entity changes the aggregate in exactly one window,
+preserving the independence of alarm events across windows that the
+Borel--Cantelli argument requires.
+
+The assumption is realistic when the window duration~\(w\) is large
+relative to a typical entity's active period (e.g.\ an emergency-room
+visit, a burst of transactions, a transit through a geofenced zone).
+When entities persist across multiple windows --- long hospital stays,
+persistent account activity --- the assumption fails and must be relaxed;
+see Section~\ref{multi-window-entities} for a discussion of the
+alternatives and their costs.
 
 The global stream is a time-ordered merge of all entity trajectories:
 

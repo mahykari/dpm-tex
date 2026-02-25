@@ -101,12 +101,13 @@ exhausts the privacy budget.  For \(n\) steps each costing
 diverges.
 
 The resolution is structural, not algorithmic: user-level DP with
-tumbling windows gives stationary noise.  Each new entity within a
-window spends its own fresh \(\varepsilon\), independent of all past
-entities.  The stream grows without bound but privacy accounting is
-local to each entity's contribution within its window.  The infinite
-stream is no problem because each window is a fresh independent
-experiment.  This is the payoff of the tumbling-window design from
-Section~\ref{tumbling-windows}: the same structural choice that gives
-window independence for the Borel--Cantelli argument also gives
-per-entity budget independence for privacy.
+tumbling windows gives stationary noise.  Because each entity's
+trajectory is confined to a single window (the single-window confinement
+assumption of Section~\ref{entities-and-trajectories}), it spends its
+own fresh \(\varepsilon\) in that window, independent of all past and
+future entities.  No composition across windows is needed.  The stream
+grows without bound but privacy accounting is local to each entity's
+contribution within its one window.  This is the payoff of the
+tumbling-window design from Section~\ref{tumbling-windows}: the same
+structural choice that gives window independence for the Borel--Cantelli
+argument also gives per-entity budget independence for privacy.

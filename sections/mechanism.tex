@@ -16,11 +16,17 @@ decision).
 \textbf{Monitor \(\mathcal{M}\):} holds \(\phi\) and the persistence
 threshold \(c\). Must not learn raw entity data, only noisy aggregates.
 
-\textbf{Public parameters:} the query class \(\Phi\), the worst-case
-sensitivity \(\Delta_{\max}\), the privacy budget \(\varepsilon\), the
-noise scale \(b = \Delta_{\max}/\varepsilon\), the target false alarm
-rate \(p_0\), the number of cover queries \(m\), and per-domain baseline
-rates (see Section 5.3).
+\textbf{Public parameters:} the query class \(\Phi\), the window
+duration~\(w\), the worst-case sensitivity \(\Delta_{\max}\), the privacy
+budget \(\varepsilon\), the noise scale
+\(b = \Delta_{\max}/\varepsilon\), the target false alarm rate \(p_0\),
+the number of cover queries \(m\), and per-domain baseline rates (see
+Section~\ref{the-cover-query-construction}).  In particular, \(w\) is
+public because \(\mathcal{S}\) must know the window boundaries in order
+to evaluate queries on the correct time range.  The IND-SPEC analysis
+(Section~\ref{the-ind-spec-game}) already accounts for this: it bounds
+the adversary's advantage given everything \(\mathcal{S}\) observes,
+including the window schedule and all raw query values.
 
 \textbf{Secret parameters:} \(\phi\) specifically (including
 thresholds), \(c\), and all cover query thresholds (held by

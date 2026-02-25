@@ -18,6 +18,34 @@ equalising rates has not been worked out.  This is the most pressing
 open problem: without it, the threshold noising fix is a design sketch
 rather than a concrete algorithm.
 
+\subsection{Multi-Window
+Entities}\label{multi-window-entities}
+
+The framework assumes that each entity's trajectory is confined to a
+single tumbling window (Section~\ref{entities-and-trajectories}).  When
+entities persist across \(K\) windows --- long hospital stays, persistent
+account activity --- this assumption fails and the privacy cost rises.
+
+There are two natural relaxations.  \textbf{Group composition:} allow
+each entity to span at most \(K\) windows, set the per-window budget to
+\(\varepsilon' = \varepsilon/K\), and increase the noise scale by a
+factor of~\(K\).  All existing proofs (independence, Borel--Cantelli,
+IND-SPEC) go through unchanged because tumbling windows remain
+independent; only the noise--signal ratio worsens.  This is simple but
+costly when \(K\) is large.
+
+\textbf{Continual observation:} apply the binary tree mechanism (Dwork
+et al., 2010) to reduce the privacy cost from \(K\varepsilon\) to
+\(\varepsilon\), at the price of noise growing as
+\(O(\log^{1.5} K \cdot \Delta_{\max}/\varepsilon)\) per window.  This
+eliminates the budget blowup but introduces correlated noise across
+windows, breaking two things the current analysis depends on: (i)~the
+independence of alarm events \(E_n\) across windows, which the
+Borel--Cantelli argument requires, and (ii)~the i.i.d.\ structure of the
+log-likelihood ratios \(\ell_k\), which Wald's equation and the
+IND-SPEC stopping-time analysis require.  Extending the correctness and
+spec-privacy proofs to the continual-observation setting is open.
+
 \subsection{Tightness of the IND-SPEC
 Bound}\label{tightness-of-the-ind-spec-bound}
 

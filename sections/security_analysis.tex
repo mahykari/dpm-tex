@@ -307,8 +307,9 @@ calibrated uniformly to \(\Delta_{\max}\) for all queries.  By the
 standard Laplace mechanism guarantee, each window's output is
 \(\varepsilon\)-differentially private.
 
-Across windows, each entity contributes to at most one window (tumbling
-windows, Section~\ref{tumbling-windows}), so no composition is needed:
+Across windows, each entity's trajectory is confined to a single window
+(the single-window confinement assumption,
+Section~\ref{entities-and-trajectories}), so no composition is needed:
 the per-window \(\varepsilon\) is the total cost for any single entity.
 The monitor's full output sequence is therefore
 \(\varepsilon\)-indistinguishable whether or not any single entity
