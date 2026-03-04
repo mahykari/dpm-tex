@@ -2,62 +2,56 @@
 
 The framework is complete in the sense that all three guarantees are
 stated and proved, but several problems remain open.  This section
-catalogues them in rough order of urgency.  The first --- joint
-calibration of the two noise parameters --- is the most pressing because
-it affects the practical viability of the threshold noising fix
-(Section~\ref{the-threshold-noising-fix}).
+catalogs them in rough order of urgency.
 
 \subsection{\texorpdfstring{Joint Calibration of \(b\) and
 \(b'\)}{Joint Calibration of b and b\textquotesingle{}}}\label{joint-calibration-of-b-and-b}
 
 The threshold noising fix (Section~\ref{the-threshold-noising-fix})
-introduces a second noise source \(b'\) that equalises firing rates
+introduces a second noise source \(b'\) that equalizes firing rates
 under both \(H_0\) and \(H_1\) from \(\mathcal{S}\)'s perspective.  The
 joint calibration of \(b\) and \(b'\) to maintain detectability while
-equalising rates has not been worked out.  This is the most pressing
+equalizing rates has not been worked out.  This is the most pressing
 open problem: without it, the threshold noising fix is a design sketch
 rather than a concrete algorithm.
 
-\subsection{Multi-Window
-Entities}\label{multi-window-entities}
+\subsection{Entities Spanning More Than Two
+Windows}\label{multi-window-entities}
 
-The framework assumes that each entity's trajectory is confined to a
-single tumbling window (Section~\ref{entities-and-trajectories}).  When
-entities persist across \(K\) windows --- long hospital stays, persistent
-account activity --- this assumption fails and the privacy cost rises.
+The framework assumes that each entity's trajectory is confined to at
+most two consecutive half-tumbling windows
+(Section~\ref{entities-and-trajectories}), which requires
+\(\ell_p \leq w/2\).  When entities persist longer (long hospital
+stays, persistent account activity), this assumption fails and the
+privacy cost rises.
 
-There are two natural relaxations.  \textbf{Group composition:} allow
-each entity to span at most \(K\) windows, set the per-window budget to
+The natural relaxation is group composition: allow each entity to span
+at most \(K\) windows, set the per-window budget to
 \(\varepsilon' = \varepsilon/K\), and increase the noise scale by a
-factor of~\(K\).  All existing proofs (independence, Borel--Cantelli,
-IND-SPEC) go through unchanged because tumbling windows remain
-independent; only the noise--signal ratio worsens.  This is simple but
-costly when \(K\) is large.
+factor of~\(K\).  The checkerboard decomposition generalizes: partition
+windows into \(\lceil K/2 \rceil\) independent subsequences rather than
+two, and apply Borel--Cantelli to each.  The effective persistence
+threshold per subsequence becomes \(c / \lceil K/2 \rceil\), so \(c\)
+must grow proportionally.
 
-\textbf{Continual observation:} apply the binary tree mechanism (Dwork
-et al., 2010) to reduce the privacy cost from \(K\varepsilon\) to
-\(\varepsilon\), at the price of noise growing as
-\(O(\log^{1.5} K \cdot \Delta_{\max}/\varepsilon)\) per window.  This
-eliminates the budget blowup but introduces correlated noise across
-windows, breaking two things the current analysis depends on: (i)~the
-independence of alarm events \(E_n\) across windows, which the
-Borel--Cantelli argument requires, and (ii)~the i.i.d.\ structure of the
-log-likelihood ratios \(\ell_k\), which Wald's equation and the
-IND-SPEC stopping-time analysis require.  Extending the correctness and
-spec-privacy proofs to the continual-observation setting is open.
+For the continual observation alternative (binary tree mechanism of
+Dwork et al., 2010), reducing the privacy cost from
+\(K\varepsilon\) to \(\varepsilon\) comes at the price of noise growing
+as \(O(\log^{1.5} K \cdot \Delta_{\max}/\varepsilon)\) per window.
+This introduces correlated noise across windows, breaking the
+independence that both the Borel--Cantelli argument and the IND-SPEC
+stopping-time analysis require.  Extending the correctness and
+spec-privacy proofs to this setting is open.
 
 \subsection{Tightness of the IND-SPEC
 Bound}\label{tightness-of-the-ind-spec-bound}
 
-The spec-privacy guarantee
-(Theorem~\ref{thm:spec-privacy}) provides an upper bound on the
-adversary's advantage.
-
-The advantage bound uses the multi-hypothesis testing exponent.  Whether
-this bound is tight --- whether there exists an adversary achieving it
---- has not been established.  A matching lower bound would close this
-gap and confirm that the IND-SPEC game cannot be won more cheaply than
-the current analysis suggests.
+The spec-privacy guarantee (Theorem~\ref{thm:spec-privacy}) provides an
+upper bound on the adversary's advantage.  Whether this bound is tight
+(i.e., whether there exists an adversary achieving it) has not been
+established.  A matching lower bound would
+confirm that the IND-SPEC game cannot be won more cheaply than the
+current analysis suggests.
 
 \subsection{Fairness Spec
 Sensitivity}\label{fairness-spec-sensitivity}
@@ -75,18 +69,11 @@ spec has not been completed.
 Generality}\label{formal-definitions-in-full-generality}
 
 The current definitions assume a fixed trajectory-length bound
-\(L_{\max}\) per window.  Relaxing this would broaden applicability.
-
-The population stream model and user-level neighboring relation have
-been described precisely for the fixed-\(L_{\max}\) case.  The extension
-to entity-specific trajectory lengths \(\ell_p \leq L_{\max}\) (where
-\(L_{\max}\) is a global bound but individual lengths vary) has not been
-written as a formal definition.
+\(L_{\max}\) per window.  The extension to entity-specific trajectory
+lengths \(\ell_p \leq L_{\max}\) (where \(L_{\max}\) is a global bound
+but individual lengths vary) has not been written as a formal definition.
 
 \subsection{Related Work}\label{related-work}
-
-Situating this framework in the existing literature is necessary before
-submission.
 
 No related work survey has been conducted.  Key connections to situate:
 continual observation (Dwork et al., 2010), Sparse Vector Technique,

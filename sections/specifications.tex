@@ -2,10 +2,9 @@
 Semantics}{Specifications and the \textbackslash limsup Semantics}}\label{specifications-and-the-limsup-semantics}
 
 The previous two sections established the data model and the privacy
-definition.  The next question is: what kind of properties can the
-monitor check?  This section defines the query class, explains how
-Boolean combinations affect sensitivity, and introduces the \(\limsup\)
-semantics --- the key idea that lets the monitor issue a reliable verdict
+definition.  This section defines the query class, explains how Boolean
+combinations affect sensitivity, and introduces the \(\limsup\)
+semantics: the key idea that lets the monitor issue a reliable verdict
 despite persistent noise.
 
 \subsection{The Query Class}\label{the-query-class}
@@ -14,153 +13,139 @@ We restrict to the following class of specifications.  The restriction
 is not arbitrary: it is the largest natural class for which uniform noise
 calibration (a requirement for spec privacy) is possible.
 
-\textbf{Definition (Class \(\Phi\)).} A query \(q = (f, \theta)\) is in
-\(\Phi\) if \(f(\sigma) = \sum_{p \in U} f_p(\sigma_p)\) where each
-\(f_p\) satisfies \(\|f_p\|_\infty \leq L_{\max}\), and
+\begin{definition}[Query class \(\Phi\)]\label{def:query-class}
+A query \(q = (f, \theta)\) is in \(\Phi\) if
+\(f(\sigma) = \sum_{p \in U} f_p(\sigma_p)\) where each \(f_p\)
+satisfies \(\|f_p\|_\infty \leq L_{\max}\), and
 \(\theta \in [\theta_{\min}, \theta_{\max}]\) for a publicly known
-range. The global sensitivity satisfies
+range.  By Lemma~\ref{lem:sensitivity}, the global sensitivity satisfies
 \(\Delta_f \leq L_{\max} = \Delta_{\max}\) for all
 \((f, \theta) \in \Phi\).
+\end{definition}
 
-In plain language, \(\Phi\) consists of all threshold queries on bounded
-sums over entity trajectories: compute a sum over the population, then
-compare it to a threshold.  The bound \(L_{\max}\) limits how much any
-single entity can contribute, which is what makes the sensitivity
-finite.  The key property is that every query in~\(\Phi\) has the same
-worst-case sensitivity~\(\Delta_{\max}\), so a single noise scale
-suffices for the entire class.
-
-This class covers all three motivating scenarios.  The hospital, bank,
-and geofencing specs are all threshold queries on sums over entity
-trajectories within a window.
+The class~\(\Phi\) consists of all threshold queries on bounded sums
+over entity trajectories.  The bound \(L_{\max}\) limits how much any
+single entity can contribute, which makes the sensitivity finite.  The
+key property: every query in~\(\Phi\) has the same worst-case
+sensitivity~\(\Delta_{\max}\), so a single noise scale suffices for the
+entire class.  This class covers all three motivating scenarios.
 
 \subsection{Boolean Combinations and
 Sensitivity}\label{boolean-combinations-and-sensitivity}
 
 The bank spec (Section~\ref{bank-fraud-detection-boolean-combination})
-involves a Boolean combination over overlapping populations.  This
-subsection explains how Boolean structure interacts with sensitivity.
-
-When sub-queries share entities, they cannot be composed in
-parallel (parallel composition requires disjoint datasets).  Sequential
-composition applies, and sensitivity adds:
+involves a Boolean combination over overlapping populations.  When
+sub-queries share entities, they cannot be composed in parallel (parallel
+composition requires disjoint datasets).  Sequential composition applies,
+and sensitivity adds:
 
 \[\Delta_{f_1 \wedge f_2} \leq \Delta_{f_1} + \Delta_{f_2}\]
 
-That is, the worst-case change from removing one entity in a conjunction
-of two queries is at most the sum of their individual sensitivities,
-because the same entity may affect both sub-queries.
+The worst-case change from removing one entity in a conjunction of two
+queries is at most the sum of their individual sensitivities, because
+the same entity may affect both sub-queries.
 
-\textbf{Global sensitivity rule.} For a spec represented as an
-evaluation tree with numeric aggregates at leaves and Boolean/arithmetic
-combinators at internal nodes, with a threshold comparison at or near
-the root:
-
+\begin{proposition}[Global sensitivity rule]\label{prop:global-sensitivity}
+For a specification represented as an evaluation tree with numeric
+aggregates at leaves and Boolean/arithmetic combinators at internal
+nodes, with a threshold comparison at or near the root:
 \[\Delta_\phi = \max_{\text{root-to-leaf paths}} \sum_{\text{numeric nodes on path}} \Delta_{\text{node}}\]
+\end{proposition}
 
-This rule says: trace every path from the root to a leaf, sum the
-sensitivities of the numeric nodes along each path, and take the
-maximum.  The result is the global sensitivity of the entire
-specification.  The threshold comparison itself is post-processing and
-adds no sensitivity.  All noise must be injected at the numeric leaves,
-before Boolean logic is applied.
+\begin{proof}
+The threshold comparison is post-processing (it depends deterministically
+on the aggregate) and adds no sensitivity.  Each root-to-leaf path
+corresponds to a sequence of numeric nodes whose sensitivities compose
+sequentially (by Lemma~\ref{lem:sensitivity} applied to each node).
+The global sensitivity is the maximum over all such paths.
+All noise must be injected at the numeric leaves, before Boolean logic
+is applied.
+\end{proof}
 
-\textbf{Architecture constraint.} For this to work without leaking
-\(\phi\)'s structure, all leaf-level noise must be calibrated to
-\(\Delta_{\max}\) uniformly, regardless of the specific sub-query's
-actual sensitivity.  This is the price of spec privacy: over-noising
-queries with lower sensitivity.  The alternative --- using
-query-specific noise scales --- would be a side channel revealing
+For this to work without leaking \(\phi\)'s structure, all leaf-level
+noise must be calibrated to \(\Delta_{\max}\) uniformly, regardless of
+the specific sub-query's actual sensitivity.  This is the price of spec
+privacy: over-noising queries with lower sensitivity.  Using
+query-specific noise scales would be a side channel revealing
 \(\phi\)'s identity
-(Section~\ref{one-evaluation-round-per-tumbling-window}).
+(Section~\ref{one-evaluation-round-per-half-tumbling-window}).
 
 \subsection{\texorpdfstring{The \(\limsup\)
 Semantics}{The \textbackslash limsup Semantics}}\label{the-limsup-semantics}
 
-The previous subsections defined what the monitor can compute (threshold
-queries in~\(\Phi\)) and how Boolean combinations affect sensitivity.
-The remaining question is: given that every query evaluation is noisy,
-how should the monitor decide whether a violation is real?
-
-A standard safety specification produces a single Boolean verdict.  Under
-noisy observations, this is fragile: a single noise spike causes a false
-alarm; a single noise dip masks a real violation.
+Given that every query evaluation is noisy, how should the monitor
+decide whether a violation is real?  A single Boolean verdict is fragile:
+a noise spike causes a false alarm; a noise dip masks a real violation.
 
 Instead, the monitor emits an alarm stream \(v_k \in \{0, 1\}\) at each
 window \(W_k\).  The specification is judged by the limit behavior of
-this stream:
+this stream.
 
+\begin{definition}[\(\limsup\) verdict]\label{def:limsup}
+Given the alarm stream \((v_k)_{k \geq 1}\):
 \[\text{violation} \iff \limsup_{k \to \infty} v_k = 1 \quad \iff \quad \forall K,\; \exists\, k \geq K : v_k = 1\]
-
 \[\text{no violation} \iff \exists\, K,\; \forall k \geq K : v_k = 0\]
+\end{definition}
 
-The first line says a violation is declared when alarms recur
-indefinitely --- no matter how far into the future we look, another
-alarm always appears.  The second says no violation when alarms
-eventually stop for good.  In LTL:
+A violation is declared when alarms recur indefinitely; no violation
+when alarms eventually stop for good.  In LTL:
 \(\square\Diamond\,\text{alarm}\) versus
 \(\Diamond\,\square\,\neg\text{alarm}\).  This is a Büchi acceptance
 condition.
 
-\textbf{Why \(\limsup\) rather than a one-shot Boolean verdict?}  A
-one-shot verdict is fragile to noise in both directions: a single false
-positive triggers an unwarranted response, and a single missed detection
-lets a real violation pass.  The \(\limsup\) semantics avoids both
-failure modes by exploiting the statistical structure of DP noise.
-The noise is mean-zero and sub-exponential, so under no violation, false
-positives are rare events that occur finitely often almost surely;
-under a genuine persistent violation, the signal dominates the noise
-indefinitely.  The \(\limsup\) condition separates these two cases
-almost surely.  A single violation is a mishap; what matters is whether
-the violation persists.
+The \(\limsup\) semantics exploits the statistical structure of DP
+noise.  The noise is mean-zero and sub-exponential, so under no
+violation, false positives are rare events that occur finitely often
+almost surely; under a genuine persistent violation, the signal
+dominates the noise indefinitely.  The \(\limsup\) condition separates
+these two cases almost surely.
 
-\textbf{Why stationary noise matters here.}  The \(\limsup\) semantics
-works precisely because the noise floor is fixed.  With stationary noise
-(our tumbling-window design), a genuine violation always produces a
-signal that dominates the noise.  With growing noise --- as in the
-continual observation trick (Section~\ref{tumbling-windows}) --- the
-noise floor rises over time and would eventually mask marginal
-violations, defeating the \(\limsup\) separation.  This is the main
-reason the framework uses per-window independent noise rather than
-accumulated noise over the stream.
+The \(\limsup\) semantics works precisely because the noise floor is
+fixed.  With stationary noise (our half-tumbling design), a genuine
+violation always produces a signal that dominates the noise.  With
+growing noise (as in the continual observation trick,
+Section~\ref{half-tumbling-windows}), the noise floor rises over
+time and would eventually mask marginal violations.
 
 \subsection{The Persistence Threshold and
 Borel-Cantelli}\label{the-persistence-threshold-and-borel-cantelli}
 
-The \(\limsup\) condition is an asymptotic statement --- it concerns
-what happens as the number of windows grows without bound.  In practice,
-the monitor must decide in finite time.  This subsection bridges the
-gap by introducing the persistence threshold~\(c\) and connecting it to
-the \(\limsup\) condition through the Borel--Cantelli Lemmas.
+The \(\limsup\) condition is an asymptotic statement.  In practice, the
+monitor must decide in finite time.  The persistence threshold~\(c\)
+bridges this gap.
 
-In practice the infinite condition is approximated by a finite
-persistence threshold \(c\): declare a genuine violation when
-\(v_k = 1\) at least \(c\) times within a tumbling window subsequence of
-size \(w\).
+The monitor declares a genuine violation when \(v_k = 1\) at least
+\(c\) times.  The connection to the \(\limsup\) condition goes through
+the Borel--Cantelli Lemmas, but with a twist: under half-tumbling
+windows, adjacent alarm events are not independent.  The checkerboard
+decomposition resolves this.
 
-\textbf{Connection to \(\limsup\) via Borel-Cantelli.} Let \(E_n\) be
-the event that the monitor accumulates \(c\) alarms in the \(n\)-th
-tumbling window. Tumbling windows with population turnover guarantee
-that \(E_n\) are independent across \(n\).
+By Lemma~\ref{lem:checkerboard}, the odd-indexed and even-indexed
+subsequences each consist of disjoint windows with independent alarm
+events.
 
-Under \(H_0\) (no violation), alarm probability per window is \(p_0\),
-which is small. By the First Borel-Cantelli Lemma, if
-\(\sum_n \Pr[E_n \mid H_0] < \infty\), then \(E_n\) occurs only finitely
-often almost surely. The monitor eventually goes silent.
+Let \(E_n^{\mathrm{odd}}\) and \(E_n^{\mathrm{even}}\) denote the alarm
+events on the odd and even subsequences, respectively.
 
-Under \(H_1\) (genuine violation), alarm probability per window is
-\(p_1 > p_0\). Since \(E_n\) are independent and
-\(\sum_n \Pr[E_n \mid H_1] = \infty\), by the Second Borel-Cantelli
-Lemma, \(E_n\) occurs infinitely often almost surely. The monitor keeps
-firing.
+Under \(H_0\) (no violation), the per-window alarm probability is
+\(p_0\), which is small.  By the First Borel--Cantelli Lemma, if
+\(\sum_n \Pr[E_n^{\mathrm{odd}} \mid H_0] < \infty\) (and similarly for
+even), then alarms occur finitely often in each subsequence, hence
+finitely often overall.  The monitor eventually goes silent.
 
-\textbf{Independence requirement.} The Second Borel-Cantelli Lemma
-requires independence of events. This holds here because: tumbling
-windows are disjoint, entities contribute to at most one window, and by
-row independence, different windows' alarms are independent. The
-independence is not assumed globally --- it is derived from the tumbling
-window structure.
+Under \(H_1\) (genuine violation), the per-window alarm probability is
+\(p_1 > p_0\), bounded away from zero.  Since the \(E_n^{\mathrm{odd}}\)
+are independent and
+\(\sum_n \Pr[E_n^{\mathrm{odd}} \mid H_1] = \infty\), the Second
+Borel--Cantelli Lemma gives
+\(\limsup_{n \to \infty} v_{2n-1} = 1\) almost surely (and similarly
+for the even subsequence).  The monitor keeps firing.
 
-The choice of \(c\) must simultaneously satisfy
-\(\sum_n \Pr[E_n \mid H_0] < \infty\) and
-\(\sum_n \Pr[E_n \mid H_1] = \infty\).
+The effective persistence threshold per subsequence is \(c/2\), since
+alarms accumulate across both subsequences but the Borel--Cantelli
+argument applies to each independently.  The choice of \(c\) must
+simultaneously satisfy
+\(\sum_n \Pr[E_n^{\mathrm{odd}} \mid H_0] < \infty\) and
+\(\sum_n \Pr[E_n^{\mathrm{odd}} \mid H_1] = \infty\).
+Compared to the tumbling case, \(c\) must be roughly twice as large to
+achieve the same guarantees.
