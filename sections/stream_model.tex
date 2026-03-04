@@ -3,123 +3,174 @@
 The motivating scenarios share a common shape: a population of entities
 emits a stream of events over time, and a monitor must evaluate a
 specification on that stream.  Before defining privacy or
-specifications, we need a precise data model.  This section formalises
-the stream, introduces tumbling windows as the temporal unit of
+specifications, we need a precise data model.  This section formalizes
+the stream, introduces half-tumbling windows as the temporal unit of
 analysis, and states the independence assumption that makes the later
 Borel--Cantelli argument work.
 
 \subsection{Entities and
 Trajectories}\label{entities-and-trajectories}
 
-The data source is a population of entities.  Each entity \(p\)
-contributes a trajectory of timestamped events:
+\begin{definition}[Entity trajectory]\label{def:trajectory}
+The data source is a population of entities~\(U\).  Each entity \(p \in U\)
+contributes a trajectory
+\(\sigma_p = (x_{p,1}, \dots, x_{p,\ell_p})\),
+where each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\) carries a
+timestamp \(t_{p,i}\) and a domain-specific payload (diagnosis,
+transaction amount, location ping, etc.).
+\end{definition}
 
-\[\sigma_p = (x_{p,1}, \dots, x_{p,\ell_p})\]
+\begin{assumption}[Two-window confinement]\label{asm:two-window}
+Each entity's trajectory length satisfies \(\ell_p \leq w/2\), so that
+every entity's events fall within at most two consecutive half-tumbling
+windows (Definition~\ref{def:half-tumbling}).
+\end{assumption}
 
-That is, entity~\(p\)'s trajectory is the ordered sequence of all events
-it produces.  Each event \(x_{p,i} = (t_{p,i}, p, \text{payload})\)
-carries a timestamp \(t_{p,i}\) and a domain-specific payload
-(diagnosis, transaction amount, location ping, etc.).
-
-\textbf{Single-window confinement.}  We assume that each entity's
-entire trajectory falls within a single tumbling window (defined below):
-entity~\(p\) contributes at most \(\ell_p \leq L_{\max}\) events, all
-of which have timestamps in the same window~\(W_n\).  Entities are
-mortal in the relevant sense: patients are discharged, accounts close,
-devices leave zones.  This assumption is critical for two reasons.
-First, it gives the privacy proof its key step: since each entity
-affects at most one window's output, no composition across windows is
-needed and the per-window \(\varepsilon\) is the entity's total privacy
-cost (Theorem~\ref{thm:data-privacy}).  Second, it ensures that
-removing an entity changes the aggregate in exactly one window,
-preserving the independence of alarm events across windows that the
-Borel--Cantelli argument requires.
-
-The assumption is realistic when the window duration~\(w\) is large
-relative to a typical entity's active period (e.g.\ an emergency-room
-visit, a burst of transactions, a transit through a geofenced zone).
-When entities persist across multiple windows --- long hospital stays,
-persistent account activity --- the assumption fails and must be relaxed;
-see Section~\ref{multi-window-entities} for a discussion of the
-alternatives and their costs.
-
-The global stream is a time-ordered merge of all entity trajectories:
-
-\[\sigma = \operatorname{merge}_t\!\left(\{\sigma_p\}_{p \in U}\right)\]
-
-This expression says that the global stream is the unique sequence
-obtained by interleaving every entity's events in non-decreasing
-timestamp order.  The operator \(\operatorname{merge}_t\) produces the
-unique sequence containing all events ordered by non-decreasing
-timestamp.  This is a formal definition, not a set union: the ordering
-is essential for runtime verification semantics and for the
+Entities are mortal in the relevant sense: patients are discharged,
+accounts close, devices leave zones.
+Assumption~\ref{asm:two-window} is critical for two reasons.  First, it
+bounds the privacy cost: since each entity affects at most two windows'
+outputs, sequential composition gives a total privacy cost
+of~\(\varepsilon\) per entity with per-window budget \(\varepsilon/2\)
+(Theorem~\ref{thm:data-privacy}).  Second, it limits the dependency
+structure of alarm events across windows: although adjacent windows
+share data, the checkerboard decomposition
+(Lemma~\ref{lem:checkerboard}) recovers the independence needed for the
 Borel--Cantelli argument.
 
-\textbf{Why not a set union?} A set union is unordered.  Runtime
-verification depends critically on the order of events --- a sliding
-window, a Büchi condition, or any temporal property is undefined over an
-unordered collection.
+The assumption is realistic when \(w/2\) is large relative to a typical
+entity's active period (e.g.\ an emergency-room visit, a burst of
+transactions, a transit through a geofenced zone).  When entities
+persist longer than \(w/2\) timesteps (long hospital stays, persistent
+account activity), the assumption fails and must be relaxed; see
+Section~\ref{multi-window-entities} for a discussion of the alternatives
+and their costs.
 
-\subsection{Tumbling Windows}\label{tumbling-windows}
+\begin{definition}[Global stream]\label{def:global-stream}
+The global stream is the time-ordered merge of all entity trajectories:
+\[\sigma = \operatorname{merge}_t\!\left(\{\sigma_p\}_{p \in U}\right)\]
+where \(\operatorname{merge}_t\) produces the unique sequence containing
+all events ordered by non-decreasing timestamp.
+\end{definition}
 
-The stream is partitioned into non-overlapping windows of fixed duration
-\(w\) timesteps:
+This is a formal definition, not a set union: the ordering is essential
+for runtime verification semantics and for the Borel--Cantelli argument.
+A set union is unordered, and any temporal property (a window query, a
+Büchi condition) is undefined over an unordered collection.
 
-\[W_1 = [1, w],\quad W_2 = [w+1, 2w],\quad \ldots\]
+\subsection{Half-Tumbling Windows}\label{half-tumbling-windows}
 
-Each window covers a contiguous, non-overlapping block of~\(w\)
-timesteps; together they tile the entire timeline without gaps or
-overlaps.  Each entity contributes at most \(L_{\max}\) events per
-window.  All queries are evaluated independently on each window.  This
-yields two critical properties:
+\begin{definition}[Half-tumbling window]\label{def:half-tumbling}
+Fix window duration~\(w\) (even).  The \(n\)-th half-tumbling window is
+\[W_n = \bigl[(n{-}1)\tfrac{w}{2} + 1,\;\; (n{-}1)\tfrac{w}{2} + w\bigr], \qquad n = 1, 2, \ldots\]
+Consecutive windows overlap by \(w/2\) timesteps; non-adjacent windows
+(\(|n - m| \geq 2\)) are disjoint.  Every timestep belongs to exactly
+two windows.
+\end{definition}
 
-First, independence across windows: since entities contribute
-independently and windows are disjoint, the data in \(W_n\) is
-independent of the data in \(W_m\) for \(n \neq m\) (under the
-row-independence assumption stated below).  This is required for the
-Borel--Cantelli argument that distinguishes persistent violations from
-transient noise (Section~\ref{the-persistence-threshold-and-borel-cantelli}).
+Each entity contributes at most \(L_{\max}\) events per window.
+This design sits between two extremes.  \emph{Tumbling windows} (hop
+size equal to~\(w\)) are disjoint and yield independent alarm events,
+but they impose a worst-case detection latency of~\(w\) timesteps.
+\emph{Sliding windows} (hop size~\(1\)) give maximal temporal
+resolution, but every pair of adjacent windows shares \(w{-}1\)
+timesteps, creating correlations that an adversary can exploit through a
+differencing attack.  Half-tumbling windows limit the overlap to
+adjacent pairs only, halving the detection latency to~\(w/2\) while
+keeping the dependency structure tractable.
 
-Second, stationary noise: since each window is evaluated independently
-with fresh noise, the noise level does not grow over time.  This
-property is essential for the \(\limsup\) semantics --- a genuine
-violation must always dominate the noise floor, which would be
+A continuous monitoring scenario like ``in the past hour, there has been
+no outbreak of disease~\(d\)'' is well-served by half-tumbling:
+\(w = 60\) minutes yields a verdict every 30 minutes on a rolling
+60-minute window, rather than waiting a full hour between evaluations.
+
+\begin{lemma}[Checkerboard independence]\label{lem:checkerboard}
+Under Assumptions~\ref{asm:two-window} and~\ref{asm:row-independence},
+the odd-indexed subsequence \(\{W_1, W_3, W_5, \ldots\}\) and the
+even-indexed subsequence \(\{W_2, W_4, W_6, \ldots\}\) each consist of
+disjoint windows with independent alarm events.
+\end{lemma}
+
+\begin{proof}
+% Timestep disjointness alone does not give data independence: an entity
+% could in principle contribute to two disjoint windows.  The argument
+% needs Assumption~\ref{asm:two-window} to rule this out: a trajectory
+% spanning two same-parity windows would have to cross three consecutive
+% windows, violating the two-window bound.  Row independence then lifts
+% single-entity independence to the full window data.
+Within either subsequence, consecutive windows are a full window apart:
+the hop is~\(w\) and each window spans~\(w\) timesteps, so they are
+disjoint.  No entity can contribute to two same-parity windows;
+Assumption~\ref{asm:two-window} limits each trajectory to at most two
+consecutive windows, and a same-parity pair is never consecutive.  The
+data in any two such windows are therefore independent
+(Assumption~\ref{asm:row-independence}).  Each alarm event is a
+deterministic function of that window's data and fresh Laplace noise.
+Alarm events within a subsequence are thus independent.
+\end{proof}
+
+\begin{corollary}[Stationary noise]\label{cor:stationary-noise}
+Each window is evaluated independently with fresh Laplace noise
+calibrated to \(2\Delta_{\max}/\varepsilon\).  The noise level does not
+grow over time.
+\end{corollary}
+
+Stationary noise is essential for the \(\limsup\) semantics: a
+genuine violation must always dominate the noise floor, which would be
 impossible if the noise grew with the number of windows.
 
-\textbf{Why tumbling windows rather than sliding windows?}  Sliding
-windows would give finer temporal resolution, but they create
-correlations between adjacent reports.  An adversary observing two
-overlapping windows can compute their difference, partially cancelling
-the noise and leaking individual events.  This differencing attack is
-fundamental: it cannot be resolved without either growing the noise with
-the window size or resorting to pan-privacy, both of which are
-prohibitive.  Tumbling windows avoid the problem entirely by ensuring
-disjoint time ranges.  The cost is reduced temporal resolution, which is
-acceptable because the \(\limsup\) semantics
-(Section~\ref{the-limsup-semantics}) does not require per-step verdicts.
+\begin{lemma}[Bounded composition]\label{lem:bounded-composition}
+Under Assumption~\ref{asm:two-window}, each entity's trajectory spans at
+most two consecutive windows.  Sequential composition of
+\((\varepsilon/2)\)-DP mechanisms gives a total privacy cost
+of~\(\varepsilon\) per entity.
+\end{lemma}
 
-\textbf{Why not the continual observation trick?}  The binary tree
-mechanism (Dwork et al., 2010) allows releasing a noisy running sum at
-every timestep with total budget \(\varepsilon\) and noise growing as
-\(O(\log^{1.5} k)\).  This is an established technique, but its noise
-grows with time.  Our framework instead uses stationary noise with a
-per-row budget: each entity arriving in a window spends a fresh budget
-independent of all past entities.  Stationary noise is strictly better
-for the \(\limsup\) semantics, because a genuine violation always
-dominates a fixed noise floor, whereas growing noise would eventually
-mask marginal violations.  The novelty of our framework comes from
-combining user-level DP, \(\limsup\) semantics, and spec privacy ---
-not from the noise injection mechanism itself.
+\begin{proof}
+By Assumption~\ref{asm:two-window}, \(\ell_p \leq w/2\).  Since
+consecutive windows overlap by \(w/2\) timesteps, the entity's events
+fall within at most two consecutive windows \(W_n, W_{n+1}\).  Each
+window's mechanism is \((\varepsilon/2)\)-DP (calibrated to noise scale
+\(2\Delta_{\max}/\varepsilon\)).  By sequential composition of
+\(\varepsilon\)-DP, the total privacy cost is
+\(\varepsilon/2 + \varepsilon/2 = \varepsilon\).
+\end{proof}
+
+\textbf{The differencing attack and why it is contained.}  An adversary
+observing noisy aggregates from two consecutive windows \(\hat{q}_n\)
+and \(\hat{q}_{n+1}\) can compute their difference
+\(\hat{q}_{n+1} - \hat{q}_n\).  This difference cancels the
+contribution of events in the overlapping \(w/2\) timesteps, isolating
+the non-overlapping portions with noise variance
+\(\mathrm{Var}(\eta_n) + \mathrm{Var}(\eta_{n+1}) = 2b^2\) (the sum
+of two independent Laplace variances).  This is strictly weaker than
+the sliding-window differencing attack, where the overlap of \(w{-}1\)
+timesteps allows near-complete cancellation.  Here, each differencing
+operation isolates \(w/2\) timesteps of signal under \(2b^2\) noise,
+and the effective privacy loss from a single difference is bounded
+by~\(2\varepsilon' = \varepsilon\), already accounted for by
+Lemma~\ref{lem:bounded-composition}.
+
+The continual observation trick (binary tree mechanism of Dwork et
+al., 2010) offers a different tradeoff: it allows releasing a noisy
+running sum at every timestep with total budget~\(\varepsilon\) and
+noise growing as \(O(\log^{1.5} k)\).  Our framework instead uses
+stationary noise with a per-entity budget: each entity arriving in a
+window pair spends a fresh budget independent of all past entities.
+Stationary noise is strictly better for the \(\limsup\) semantics,
+because a genuine violation always dominates a fixed noise floor,
+whereas growing noise would eventually mask marginal violations.
 
 \subsection{Row Independence}\label{row-independence}
 
-The two properties above --- window independence and stationary noise
---- rest on one further assumption about the data itself.
+\begin{assumption}[Row independence]\label{asm:row-independence}
+Entity trajectories are mutually independent: for any two distinct
+entities \(p \neq q\), the trajectory \(\sigma_p\) is independent
+of~\(\sigma_q\).
+\end{assumption}
 
-We assume entity trajectories are independent: no entity's presence or
-behavior is caused by or correlated with another's.  This is the
-standard assumption in all differential privacy work on tabular data.
-It is not specific to our construction.
+This is the standard assumption in all differential privacy work on
+tabular data.  It is not specific to our construction.
 
 The assumption has known limitations in the hospital setting (family
 members may arrive together; outbreaks create correlations).  Addressing
