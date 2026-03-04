@@ -10,6 +10,11 @@ cover construction uses analytic baselines
 error is exactly zero and cover query validity
 (Theorem~\ref{thm:cover-query-validity}) holds with equality.
 
+All noise scales below reflect the half-tumbling composition cost:
+\(b = 2\Delta_{\max}/\varepsilon\), where the factor of~\(2\) arises
+from sequential composition over two consecutive windows
+(Section~\ref{one-evaluation-round-per-half-tumbling-window}).
+
 \subsection{Hospital}\label{hospital}
 
 The hospital scenario monitors for a disease outbreak.  The real
@@ -18,18 +23,17 @@ threshold.
 
 Real spec: \(\phi = \mathbf{1}[C_w(d^*) > \theta]\).  Sensitivity:
 \(\Delta_{\max} = L_{\max}\).  Noise scale:
-\(b = L_{\max}/\varepsilon\).  Cover generator: for each diagnosis
+\(b = 2L_{\max}/\varepsilon\).  Cover generator: for each diagnosis
 \(d_i \neq d^*\), set
 \(\theta_i = \theta + (\lambda_{d_i} - \lambda_{d^*}) \cdot w\).  False
 alarm rates match exactly (\(\epsilon_i = 0\)).  Detectability:
-\(\delta \gtrsim \frac{L_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\).
+\(\delta \gtrsim \frac{2L_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\).
 
 \subsection{Bank}\label{bank}
 
 The bank scenario involves a Boolean combination of threshold queries
-over overlapping populations (the same accounts contribute to multiple
-aggregates), which gives a higher sensitivity than the hospital's single
-count query.
+over overlapping populations, yielding a higher sensitivity than the
+hospital's single count query.
 
 Real spec:
 \(\phi = \mathbf{1}[N_w > \theta_1 \wedge A_w > \theta_2] \vee \mathbf{1}[F_w > \theta_3]\).
@@ -44,8 +48,7 @@ therefore globally.
 \subsection{Geofencing}\label{geofencing}
 
 The geofencing scenario is structurally identical to the hospital: a
-single count query with different domain parameters.  It serves to
-illustrate that the framework applies beyond medical data.
+single count query with different domain parameters.
 
 Real spec: \(\phi = \mathbf{1}[D_w(z^*) > \theta]\).  Sensitivity:
 \(\Delta_{\max} = L_{\max}\).  Cover generator: for each zone
