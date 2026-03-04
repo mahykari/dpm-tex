@@ -1,178 +1,183 @@
 \section{Security Analysis}\label{security-analysis}
 
-The mechanism is now fully specified.  This section analyses it,
-establishing three guarantees: correctness (the monitor eventually gets
-the right answer), data privacy (no single entity's participation is
-revealed), and spec privacy (the data source cannot identify the real
-specification before the monitor acts).  We build up to these results
-through a sequence of intermediate calculations --- alarm probabilities,
-stopping-time statistics, and the IND-SPEC game --- before stating and
-proving the guarantees as formal theorems.
+The mechanism is now fully specified.  This section establishes three
+guarantees: correctness (the monitor eventually gets the right answer),
+data privacy (no single entity's participation is revealed), and spec
+privacy (the data source cannot identify the real specification before
+the monitor acts).
+
+The logical dependencies among the results are as follows.
+Assumptions~\ref{asm:two-window} and~\ref{asm:row-independence} yield
+Lemma~\ref{lem:checkerboard} (checkerboard independence), which
+together with Lemma~\ref{lem:alarm-probs} (alarm probabilities)
+establishes Lemma~\ref{lem:iid-llr} (i.i.d.\ log-likelihood ratios on
+each subsequence).  From there:
+Theorem~\ref{thm:correctness} (correctness) follows via Borel--Cantelli;
+Proposition~\ref{prop:stopping-time} (stopping time) and
+Lemma~\ref{lem:stopping-tail} (tail bound) feed into
+Theorem~\ref{thm:spec-privacy} (spec privacy).
+Independently, Assumption~\ref{asm:two-window} gives
+Lemma~\ref{lem:bounded-composition}, which together with
+Lemma~\ref{lem:sensitivity} yields Theorem~\ref{thm:data-privacy}
+(data privacy).  Assumption~\ref{asm:analytic-baselines} gives
+Theorem~\ref{thm:cover-query-validity} (cover query validity), which
+Theorem~\ref{thm:spec-privacy} depends on.
 
 \subsection{Alarm Probabilities}\label{alarm-probabilities}
 
-The first quantity to pin down is the probability that the monitor fires
-an alarm in a single window under each hypothesis.
+\begin{lemma}[Alarm probabilities]\label{lem:alarm-probs}
+Fix noise scale \(b = 2\Delta_{\max}/\varepsilon\)
+(Corollary~\ref{cor:stationary-noise}).  Let the true aggregate under
+\(H_0\) be \(\theta - \delta_0\) (healthy, below threshold by margin
+\(\delta_0 > 0\)) and under \(H_1\) be \(\theta + \delta_1\)
+(violating, above threshold by margin \(\delta_1 > 0\)).  Then the
+per-window alarm probabilities are:
+\begin{align}
+  p_0 &= \Pr[\eta > \delta_0] = \tfrac{1}{2} e^{-\delta_0/b}
+         \label{eq:p0} \\
+  p_1 &= \Pr[\eta > -\delta_1] = 1 - \tfrac{1}{2} e^{-\delta_1/b}
+         \label{eq:p1}
+\end{align}
+where \(\eta \sim \mathrm{Lap}(b)\).
+\end{lemma}
 
-Fix noise scale \(b = \Delta_{\max}/\varepsilon\).  Let the true
-aggregate under \(H_0\) be \(\theta - \delta_0\) (healthy, below
-threshold by margin \(\delta_0 > 0\)) and under \(H_1\) be
-\(\theta + \delta_1\) (violating, above threshold by margin
-\(\delta_1 > 0\)).  The margins \(\delta_0\) and \(\delta_1\) need not be
-equal.
+\begin{proof}
+The alarm fires when the noisy aggregate
+\(f(\sigma_{W_n}) + \eta > \theta\), i.e.\
+\(\eta > \theta - f(\sigma_{W_n})\).  Under \(H_0\),
+\(\theta - f(\sigma_{W_n}) = \delta_0\), and the Laplace tail gives
+\(\Pr[\eta > \delta_0] = \frac{1}{2}e^{-\delta_0/b}\).
+Under \(H_1\), \(\theta - f(\sigma_{W_n}) = -\delta_1\), and
+\(\Pr[\eta > -\delta_1] = 1 - \frac{1}{2}e^{-\delta_1/b}\).
+\end{proof}
 
-\[p_0 = \Pr[\eta > \delta_0] = \tfrac{1}{2} e^{-\delta_0/b}\]
-
-This is the false-alarm probability: the chance that Laplace noise
-exceeds the healthy margin~\(\delta_0\), causing the monitor to fire
-when no violation is present.
-
-\[p_1 = \Pr[\eta > -\delta_1] = 1 - \tfrac{1}{2} e^{-\delta_1/b}\]
-
-This is the detection probability: the chance that the noisy aggregate
-exceeds the threshold when a genuine violation is present.  It is close
-to~\(1\) when the violation margin~\(\delta_1\) is large relative to
-the noise scale~\(b\).
-
-The KL divergence between the two alarm distributions measures how
-easily an observer can distinguish a violating window from a healthy
-one:
+The KL divergence between the two alarm distributions is:
 
 \[D(p_1 \| p_0) = p_1 \log\frac{p_1}{p_0} + (1-p_1)\log\frac{1-p_1}{1-p_0}\]
 
-Larger divergence means easier detection.  In the high-signal regime
-(\(\delta_0/b \gg 1\), \(\delta_1/b \gg 1\)):
-\(p_0 \approx \frac{1}{2}e^{-\delta_0/b} \ll 1\), \(p_1 \approx 1\), and
-\(D(p_1 \| p_0) \approx \delta_0/b\).  The bottleneck is
+In the high-signal regime (\(\delta_0/b \gg 1\), \(\delta_1/b \gg 1\)):
+\(p_0 \approx \frac{1}{2}e^{-\delta_0/b} \ll 1\), \(p_1 \approx 1\),
+and \(D(p_1 \| p_0) \approx \delta_0/b\).  The bottleneck is
 \(\min(\delta_0, \delta_1)\): the smaller margin determines both
 detectability and false alarm control.
 
 \subsection{The Stopping Time}\label{the-stopping-time}
 
-The alarm probabilities tell us what happens in a single window.  The
-next question is: how many windows does the monitor need before it can
-act?  This is governed by the stopping time~\(\tau^*\).
+\begin{lemma}[I.i.d.\ log-likelihood ratios]\label{lem:iid-llr}
+Let \(\ell_k = \log \frac{\Pr[v_k \mid H_1]}{\Pr[v_k \mid H_0]}\) be
+the log-likelihood ratio at window~\(k\).  Within each checkerboard
+subsequence (Lemma~\ref{lem:checkerboard}), the random variables
+\(\ell_k\) are i.i.d.\ with
+\(\mathbb{E}[\ell_k] = D(p_1 \| p_0)\).
+\end{lemma}
 
+\begin{proof}
+By Lemma~\ref{lem:checkerboard}, windows within each subsequence are
+disjoint and their alarm events are independent.  By
+Corollary~\ref{cor:stationary-noise}, the noise distribution is
+identical in every window.  Therefore the \(\ell_k\) are i.i.d.\ within
+each subsequence.  The mean is
+\(\mathbb{E}[\ell_k] = D(p_1 \| p_0)\) by definition of KL divergence.
+\end{proof}
+
+\begin{proposition}[Stopping time distribution]\label{prop:stopping-time}
 The monitor halts at \(\tau^*\), the number of windows until \(c\)
-alarms accumulate.  Under \(H_1\), each window is an independent
-Bernoulli trial with probability \(p_1\):
+alarms accumulate.  Under \(H_1\):
+\[\tau^* \sim \mathrm{NegBin}(c, p_1), \qquad \mathbb{E}[\tau^*] = \frac{c}{p_1}, \qquad \mathrm{Var}(\tau^*) = \frac{c(1-p_1)}{p_1^2}\]
+\end{proposition}
 
-\[\tau^* \sim \text{NegBin}(c, p_1), \qquad \mathbb{E}[\tau^*] = \frac{c}{p_1}, \qquad \text{Var}(\tau^*) = \frac{c(1-p_1)}{p_1^2}\]
+Under half-tumbling windows, consecutive alarm events are not
+independent, but the alarms within each checkerboard subsequence are
+(Lemma~\ref{lem:checkerboard}).  The stopping time \(\tau^*\) counts
+alarms across both subsequences.  For the IND-SPEC analysis, we
+restrict attention to one subsequence, yielding an effective stopping
+time \(\tau^*_{\mathrm{eff}} \approx \tau^*/2\) with approximately
+\(c/2\) alarms from the independent subsequence.
 
-The stopping time follows a Negative Binomial distribution: it counts
-the number of independent trials needed to accumulate \(c\) successes,
-each occurring with probability~\(p_1\).  The expected stopping time is
-\(c/p_1\), which is roughly~\(c\) windows when detection probability is
-high.
+By Lemma~\ref{lem:iid-llr}, Wald's equation applies to each
+subsequence:
 
-Let \(\ell_k\) be the log-likelihood ratio at window \(k\). Under
-stationary noise and tumbling windows, the \(\ell_k\) are i.i.d. (since
-windows are independent and noise is stationary). Wald's equation
-applies:
+\[\mathbb{E}\!\left[\sum_{k \in \mathrm{odd}} \ell_k\right] = \mathbb{E}[\tau^*_{\mathrm{eff}}] \cdot \mathbb{E}[\ell_k] \approx \frac{c}{2p_1} \cdot D(p_1 \| p_0)\]
 
-\[\mathbb{E}\!\left[\sum_{k=1}^{\tau^*} \ell_k\right] = \mathbb{E}[\tau^*] \cdot \mathbb{E}[\ell_k] = \frac{c}{p_1} \cdot D(p_1 \| p_0)\]
+\begin{lemma}[Stopping time tail bound]\label{lem:stopping-tail}
+For any \(\gamma \in (0,1)\):
+\[\Pr\!\left[\tau^*_{\mathrm{eff}} \leq \frac{c}{2p_1}(1-\gamma)\right] \leq e^{-(c/2)\gamma^2/2}\]
+\end{lemma}
 
-This is Wald's equation: the expected cumulative log-likelihood ratio up
-to the stopping time equals the expected number of steps times the
-per-step KL divergence.  It quantifies how much statistical evidence the
-monitor accumulates before halting.
-
-The i.i.d. assumption on \(\ell_k\) holds because: alarms in different
-windows are independent (tumbling windows, row independence), and the
-noise distribution is the same in every window (stationary noise). Both
-conditions are derived from the model, not assumed additionally.
+\begin{proof}
+\(\tau^*_{\mathrm{eff}}\) counts the number of independent trials
+(within one subsequence) needed for \(c/2\) successes, each with
+probability~\(p_1\).  The number of successes in \(n\) trials is
+\(\mathrm{Bin}(n, p_1)\).  By a multiplicative Chernoff bound,
+\(\Pr[\mathrm{Bin}(n, p_1) \geq c/2]\) is small when
+\(n < \frac{c}{2p_1}(1-\gamma)\), giving the stated tail bound.
+\end{proof}
 
 \subsection{The IND-SPEC Game}\label{the-ind-spec-game}
 
-The alarm probabilities and stopping time concern the monitor's
-detection performance.  Spec privacy is a separate question: can the
-data source~\(\mathcal{S}\) figure out which of the~\(m\) queries is
-real?  To formalise this, we define a cryptographic-style
-indistinguishability game.
-
-\textbf{Definition.} The IND-SPEC game proceeds between challenger
-\(\mathcal{M}\) and adversary \(\mathcal{S}\):
-
+\begin{definition}[IND-SPEC game]\label{def:ind-spec}
+The IND-SPEC game proceeds between challenger \(\mathcal{M}\) and
+adversary \(\mathcal{S}\):
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
 \tightlist
 \item
   \(\mathcal{M}\) selects real spec \(\phi_j\) and generates \(m-1\)
-  cover queries, all from \(\Phi\) with shared \(\Delta_{\max}\).
+  cover queries, all from \(\Phi\)
+  (Definition~\ref{def:query-class}) with shared \(\Delta_{\max}\).
 \item
   At each window \(W_k\), \(\mathcal{S}\) evaluates all \(m\) queries,
-  adds noise, and returns results via OT (as sender). \(\mathcal{S}\)
-  observes all \(m\) noisy alarm streams but not the OT selection index
-  \(j\).
+  adds noise, and returns results via OT. \(\mathcal{S}\) observes all
+  \(m\) noisy alarm streams but not the OT selection index~\(j\).
 \item
-  The game halts at random stopping time \(\tau^*\) when \(\mathcal{M}\)
+  The game halts at stopping time \(\tau^*\)
+  (Proposition~\ref{prop:stopping-time}) when \(\mathcal{M}\)
   accumulates \(c\) alarms on \(\phi_j\).
 \item
   \(\mathcal{S}\) outputs a guess \(\hat{j} \in \{1, \ldots, m\}\).
 \end{enumerate}
+Spec privacy holds if \(\mathcal{S}\)'s advantage is negligible:
+\[\mathrm{Adv}(\mathcal{S}) = \left|\Pr[\hat{j} = j] - \frac{1}{m}\right| \leq \delta_{\mathrm{spec}}\]
+\end{definition}
 
-\textbf{Spec privacy} holds if \(\mathcal{S}\)'s advantage is
-negligible:
+The optimal adversary runs a likelihood ratio test comparing empirical
+alarm rates across all \(m\) streams.  This is optimal by the
+Neyman--Pearson lemma: any other strategy is strictly weaker.
 
-\[\text{Adv}(\mathcal{S}) = \left|\Pr[\hat{j} = j] - \frac{1}{m}\right| \leq \delta_{\text{spec}}\]
+Under half-tumbling windows, the adversary observes all windows but the
+statistical argument uses only one checkerboard subsequence.  By
+Lemma~\ref{lem:stopping-tail}, with probability at least
+\(1 - e^{-(c/2)\gamma^2/2}\), the effective stopping time satisfies
+\(\tau^*_{\mathrm{eff}} \geq \frac{c}{2p_1}(1-\gamma)\).  The
+multi-hypothesis testing error exponent gives:
 
-The advantage measures how much better than random guessing
-\(\mathcal{S}\) can do.  Spec privacy holds when this advantage is
-negligible.
+\[\mathrm{Adv}(\mathcal{S}) \leq e^{-\frac{c(1-\gamma)}{2p_1} \cdot D(p_1 \| p_0) + \log m} + e^{-(c/2)\gamma^2/2}\]
 
-\textbf{Bounding the advantage.} The optimal adversary runs a likelihood
-ratio test --- comparing empirical alarm rates across all \(m\) streams.
-This is optimal by the Neyman-Pearson lemma; any other strategy is
-strictly weaker. If the optimal adversary cannot win, no adversary can.
-
-Since \(\tau^*\) is random, a tail bound is required. By Chernoff bounds
-on the Negative Binomial, for any \(\gamma \in (0,1)\):
-
-\[\Pr\!\left[\tau^* \leq \frac{c}{p_1}(1-\gamma)\right] \leq e^{-c\gamma^2/2}\]
-
-This tail bound says that the stopping time is unlikely to be much
-shorter than its expectation: with high probability, the monitor runs
-for at least a \((1-\gamma)\) fraction of the expected number of
-windows.
-
-With probability at least \(1 - e^{-c\gamma^2/2}\), the stopping time
-satisfies \(\tau^* \geq \frac{c}{p_1}(1-\gamma)\). Using the
-multi-hypothesis testing error exponent (tighter than a union bound),
-the adversary's advantage satisfies:
-
-\[\text{Adv}(\mathcal{S}) \leq e^{-\frac{c(1-\gamma)}{p_1} \cdot D(p_1 \| p_0) + \log m} + e^{-c\gamma^2/2}\]
-
-The bound has two terms: the first captures the adversary's error
-exponent from multi-hypothesis testing (decaying exponentially in~\(c\)),
-and the second captures the probability that the stopping time was
-anomalously short.  The \(\log m\) term appears in the exponent, not as
-a multiplicative factor, because the correct object is
-multi-hypothesis testing over \(m\) streams, not a union bound over
-\(m-1\) independent tests.  For negligible advantage:
-
-\[c \gg \frac{p_1 \cdot \log m}{D(p_1 \| p_0)}\]
-
-In words: the persistence threshold must be large enough that the
-monitor accumulates enough statistical evidence to drown out the
-adversary's distinguishing power across all~\(m\) streams.
+For negligible advantage:
+\(c \gg \frac{2p_1 \cdot \log m}{D(p_1 \| p_0)}\).
+The factor of~\(2\) relative to the tumbling case reflects the cost of
+working with one checkerboard subsequence rather than the full sequence.
 
 \subsection{Cover Query
 Validity}\label{theorem-cover-query-validity}
 
 The IND-SPEC bound assumes that cover queries are statistically
-indistinguishable from the real query under healthy conditions.  The
-following theorem makes this precise: it shows that the cover
-construction of Section~\ref{the-cover-query-construction} produces
-alarm streams whose rates match the real query's healthy-state rate up
-to a negligible error.
+indistinguishable from the real query under healthy conditions.
+
+\begin{assumption}[Analytic baselines]\label{asm:analytic-baselines}
+For each query \(f \in \Phi\), the healthy-state expected aggregate
+\(\mu_f = \lambda_f \cdot w\) is derived from publicly known baseline
+rates~\(\lambda_f\), not from private data.
+\end{assumption}
 
 \begin{theorem}[Cover Query Validity]\label{thm:cover-query-validity}
-Let \((f_i, \theta_i)\) be a cover query constructed
-as in Section~5.3, with baseline estimation error
-\(|\epsilon_i| = o(b/\sqrt{c})\). Then
-\(|p_0^{(i)} - p_0| = o(1/\sqrt{c})\), and the cumulative log-likelihood
-drift of cover stream \(i\) relative to any other cover stream is
-\(o(1)\) over \(\tau^*\) steps.
+Under Assumption~\ref{asm:analytic-baselines}, let
+\((f_i, \theta_i)\) be a cover query constructed as in
+Section~\ref{the-cover-query-construction}, with baseline estimation
+error \(|\epsilon_i| = o(b/\sqrt{c})\).  Then
+\(|p_0^{(i)} - p_0| = o(1/\sqrt{c})\), and the cumulative
+log-likelihood drift of cover stream~\(i\) relative to any other cover
+stream is \(o(1)\) over \(\tau^*\) steps.
 \end{theorem}
 
 \begin{proof}
@@ -182,74 +187,62 @@ The effective margin of cover query \(i\) under healthy conditions is:
 \[\delta_0^{(i)} = \theta_i - \mu_{f_i} = \delta_0 + \epsilon_i\]
 
 where \(\epsilon_i = \hat{\mu}_{f_i} - \mu_{f_i}\) is the baseline
-estimation error. By construction, \(\epsilon_i = 0\) exactly when
-baselines are derived analytically (as in our construction), or
-\(|\epsilon_i| = o(b/\sqrt{c})\) in the approximate case.
+estimation error.  Under Assumption~\ref{asm:analytic-baselines},
+\(\epsilon_i = 0\) exactly; in the approximate case,
+\(|\epsilon_i| = o(b/\sqrt{c})\) by hypothesis.
 
-The false alarm rate of cover query \(i\) is:
+The false alarm rate of cover query \(i\) is (by
+Lemma~\ref{lem:alarm-probs} applied to margin~\(\delta_0^{(i)}\)):
 
-\[p_0^{(i)} = \frac{1}{2} e^{-\delta_0^{(i)}/b} = p_0 \cdot e^{-\epsilon_i/b}\]
+\[p_0^{(i)} = \tfrac{1}{2} e^{-\delta_0^{(i)}/b} = p_0 \cdot e^{-\epsilon_i/b}\]
 
-The deviation from \(p_0\):
+For the deviation bound, we use the inequality
+\(|e^{-x} - 1| \leq 2|x|\) for \(|x| \leq 1\).  Since
+\(|\epsilon_i|/b \to 0\), the condition \(|\epsilon_i/b| \leq 1\) holds
+for all sufficiently large~\(c\).  Therefore:
 
-\[|p_0^{(i)} - p_0| = p_0 |e^{-\epsilon_i/b} - 1| \leq p_0 \cdot \frac{2|\epsilon_i|}{b}\]
+\[|p_0^{(i)} - p_0| = p_0 |e^{-\epsilon_i/b} - 1| \leq p_0 \cdot \frac{2|\epsilon_i|}{b} = o\!\left(\frac{p_0}{\sqrt{c}}\right) = o\!\left(\frac{1}{\sqrt{c}}\right)\]
 
-using \(|e^{-x} - 1| \leq 2|x|\) for \(|x| \leq 1\), which holds since
-\(|\epsilon_i|/b \to 0\). Substituting \(|\epsilon_i| = o(b/\sqrt{c})\):
+For the drift: by Proposition~\ref{prop:stopping-time},
+\(T = \tau^* = \Theta(c/p_1) = \Theta(c)\).  Using the Pinsker-type
+bound \(D(p\|q) \leq (p-q)^2/q\) for distributions close in total
+variation:
 
-\[|p_0^{(i)} - p_0| = o\!\left(\frac{p_0}{\sqrt{c}}\right) = o\!\left(\frac{1}{\sqrt{c}}\right)\]
-
-For the drift: over \(T = \tau^* = \Theta(c/p_1) = \Theta(c)\) steps,
-the cumulative log-likelihood drift of cover stream \(i\) relative to a
-stream with rate exactly \(p_0\) is:
-
-\[T \cdot D(p_0^{(i)} \| p_0) \leq T \cdot \frac{(p_0^{(i)} - p_0)^2}{p_0} = \Theta(c) \cdot o\!\left(\frac{1}{c}\right) = o(1)\]
-
-using the standard bound \(D(p\|q) \leq (p-q)^2/q\) for distributions
-close in total variation. The drift is \(o(1)\), so cover stream \(i\)
-is statistically indistinguishable from a stream with rate exactly
-\(p_0\) up to \(\tau^*\).
+\[T \cdot D(p_0^{(i)} \| p_0) \leq \Theta(c) \cdot \frac{o(1/\sqrt{c})^2}{p_0} = \Theta(c) \cdot o\!\left(\frac{1}{c}\right) = o(1) \qedhere\]
 \end{proof}
 
-\textbf{Remark.} In our analytic construction (Section 5.3),
+\begin{remark}\label{rem:analytic-baselines}
+Under Assumption~\ref{asm:analytic-baselines},
 \(\epsilon_i = 0\) exactly (baselines are computed from public rates,
-not estimated). The tolerance condition is satisfied trivially with
-equality, not approximately.
+not estimated), so the tolerance condition holds with equality.
+\end{remark}
 
 \subsection{Detectability
 Condition}\label{detectability-condition}
 
-The alarm probabilities, stopping time, and IND-SPEC bound all depend on
-the margins \(\delta_0\) and~\(\delta_1\).  The following condition
-states how large these margins must be for the monitor to work.
+For the monitor to correctly decide the \(\limsup\) condition
+(Definition~\ref{def:limsup}), \(p_1\) must be bounded away
+from~\(p_0\).  The bottleneck is:
 
-For the monitor to correctly decide the \(\limsup\) condition, \(p_1\)
-must be bounded away from \(p_0\).  The bottleneck is:
+\[\min(\delta_0, \delta_1) \gtrsim \frac{2\Delta_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\]
 
-\[\min(\delta_0, \delta_1) \gtrsim \frac{\Delta_{\max}}{\varepsilon} \cdot \frac{\log m}{c}\]
-
-This says the smaller of the two margins (healthy-to-threshold and
-violation-to-threshold) must dominate the noise scale
-\(b = \Delta_{\max}/\varepsilon\), compensating for the logarithmic cost
-of cover queries and the persistence requirement.
+The factor of~\(2\) in the noise scale \(b = 2\Delta_{\max}/\varepsilon\)
+is the cost of half-tumbling composition
+(Lemma~\ref{lem:bounded-composition}).
 
 \subsection{The Three Guarantees}\label{the-three-guarantees}
 
-We now state and prove the paper's main results.  Each guarantee
-addresses a different aspect of the mechanism's behaviour: correctness
-concerns the monitor's eventual verdict, data privacy concerns entity
-indistinguishability, and spec privacy concerns the data source's
-inability to identify the real specification.  All three hold
-simultaneously under the joint viability condition stated at the end of
-this subsection.
+We now state and prove the paper's main results.  All three hold
+simultaneously under the joint viability condition
+(Section~\ref{the-joint-viability-condition}).
 
 \begin{theorem}[Correctness]\label{thm:correctness}
-Let the mechanism of Section~5 run over an infinite stream partitioned
-into tumbling windows, with persistence threshold~\(c\) and
-detectability condition
-\(\min(\delta_0,\delta_1) \gtrsim \frac{\Delta_{\max}}{\varepsilon}
-\cdot \frac{\log m}{c}\) (Section~\ref{detectability-condition}).
-Then:
+Let Assumptions~\ref{asm:two-window} and~\ref{asm:row-independence}
+hold, and let the mechanism of Section~\ref{the-mechanism} run over an
+infinite stream partitioned into half-tumbling windows
+(Definition~\ref{def:half-tumbling}), with persistence threshold~\(c\)
+satisfying the detectability condition
+(Section~\ref{detectability-condition}).  Then:
 \begin{enumerate}
   \item Under \(H_1\) (genuine violation),
         \(\limsup_{k\to\infty} v_k = 1\) almost surely.
@@ -259,137 +252,134 @@ Then:
 \end{theorem}
 
 \begin{proof}
-By Sections~\ref{tumbling-windows} and~\ref{row-independence}, tumbling
-windows are disjoint and entity trajectories are independent, so the
-alarm events \(E_n = \{v_n = 1\}\) are independent across windows.
+By Lemma~\ref{lem:checkerboard}, the alarm events
+\(E_n^{\mathrm{odd}} = \{v_{2n-1} = 1\}\) within the odd-indexed
+subsequence are independent.
 
-Under~\(H_1\), the per-window alarm probability is
-\(p_1 = 1 - \tfrac{1}{2}e^{-\delta_1/b}\)
-(Section~\ref{alarm-probabilities}), bounded away from zero by the
-detectability condition.  Since the \(E_n\) are independent and
-\(\sum_n \Pr[E_n \mid H_1] = \infty\), the Second Borel--Cantelli Lemma
-gives \(\limsup v_k = 1\) almost surely.
+\emph{Part 1 (\(H_1\)).}  By Lemma~\ref{lem:alarm-probs}, the
+per-window alarm probability is
+\(p_1 = 1 - \tfrac{1}{2}e^{-\delta_1/b}\), bounded away from zero by
+the detectability condition.  Since the \(E_n^{\mathrm{odd}}\) are
+independent and
+\(\sum_n \Pr[E_n^{\mathrm{odd}} \mid H_1] = \sum_n p_1 = \infty\),
+the Second Borel--Cantelli Lemma gives
+\(\limsup_{n} v_{2n-1} = 1\) almost surely.  Since
+\(\{v_{2n-1}\}_{n \geq 1} \subseteq \{v_k\}_{k \geq 1}\), this
+implies \(\limsup_{k} v_k = 1\) almost surely.
 
-Under~\(H_0\), the per-window alarm probability is
-\(p_0 = \tfrac{1}{2}e^{-\delta_0/b} \ll 1\).  Choose \(c\) so that
-the probability of accumulating \(c\) false alarms in any window
-subsequence is summable: \(\sum_n \Pr[E_n \mid H_0] < \infty\).  By the
-First Borel--Cantelli Lemma, \(E_n\) occurs finitely often almost
-surely, so \(\limsup v_k = 0\).
+\emph{Part 2 (\(H_0\)).}  By Lemma~\ref{lem:alarm-probs},
+\(p_0 = \tfrac{1}{2}e^{-\delta_0/b}\).  The persistence threshold
+requires \(c\) total alarms; the odd subsequence contributes roughly
+\(c/2\).  Define \(F_N^{\mathrm{odd}}\) as the event that at least
+\(c/2\) alarms occur in the first \(N\) odd-indexed windows.  Then
+\(\Pr[F_N^{\mathrm{odd}}] \leq \binom{N}{c/2} p_0^{c/2}\).  For
+\(c\) large enough that \(\sum_N \Pr[F_N^{\mathrm{odd}}] < \infty\)
+(which holds when \(p_0^{c/2} \to 0\) faster than any polynomial in
+\(N\)), the First Borel--Cantelli Lemma gives that
+\(F_N^{\mathrm{odd}}\) occurs finitely often a.s.  The same holds for
+the even subsequence.  The monitor eventually goes silent.
 \end{proof}
 
 \begin{theorem}[Data Privacy]\label{thm:data-privacy}
-The mechanism of Section~5 satisfies user-level
-\(\varepsilon\)-differential privacy: for any two neighboring streams
-\(\sigma_{\text{orig}} \sim \sigma_{\text{neig}}\) (differing in at
-most one entity's complete trajectory) and any measurable set~\(S\) of
-monitor output sequences,
+Under Assumption~\ref{asm:two-window}, the mechanism of
+Section~\ref{the-mechanism} satisfies user-level
+\(\varepsilon\)-differential privacy
+(Definition~\ref{def:dp} with neighboring relation
+Definition~\ref{def:user-level}): for any two neighboring streams
+\(\sigma_{\mathrm{orig}} \sim \sigma_{\mathrm{neig}}\) and any
+measurable set~\(S\) of monitor output sequences,
 \[
-  \Pr[\mathcal{M}(\sigma_{\text{orig}}) \in S]
+  \Pr[\mathcal{M}(\sigma_{\mathrm{orig}}) \in S]
   \;\leq\;
-  e^{\varepsilon}\,\Pr[\mathcal{M}(\sigma_{\text{neig}}) \in S].
+  e^{\varepsilon}\,\Pr[\mathcal{M}(\sigma_{\mathrm{neig}}) \in S].
 \]
-This is an indistinguishability guarantee: the mechanism is oblivious to
-the participation of any single entity, not blind to the data.
 \end{theorem}
 
 \begin{proof}
-Within each tumbling window~\(W_n\), the query
-\(f_j(\sigma_{W_n}) = \sum_p f_{j,p}(\sigma_p)\) has user-level
-sensitivity \(\Delta_f \leq L_{\max} \leq \Delta_{\max}\)
-(Sections~\ref{standard-dp}--\ref{the-neighboring-relation-user-level-dp}):
-removing one entity changes the sum by at most \(\Delta_{\max}\).
+By Lemma~\ref{lem:sensitivity}, each window's query has user-level
+sensitivity \(\Delta_f \leq L_{\max} \leq \Delta_{\max}\).  The
+mechanism adds noise \(\eta_k \sim \mathrm{Lap}(2\Delta_{\max}/\varepsilon)\),
+which by the standard Laplace mechanism guarantee makes each window's
+output \((\varepsilon/2)\)-differentially private.
 
-The mechanism adds noise
-\(\eta_k \sim \mathrm{Lap}(\Delta_{\max}/\varepsilon)\)
-(Section~\ref{one-evaluation-round-per-tumbling-window}), which is
-calibrated uniformly to \(\Delta_{\max}\) for all queries.  By the
-standard Laplace mechanism guarantee, each window's output is
-\(\varepsilon\)-differentially private.
-
-Across windows, each entity's trajectory is confined to a single window
-(the single-window confinement assumption,
-Section~\ref{entities-and-trajectories}), so no composition is needed:
-the per-window \(\varepsilon\) is the total cost for any single entity.
-The monitor's full output sequence is therefore
-\(\varepsilon\)-indistinguishable whether or not any single entity
-was ever present.
+By Lemma~\ref{lem:bounded-composition}
+(which invokes Assumption~\ref{asm:two-window}), each entity's
+trajectory spans at most two consecutive windows.  Sequential
+composition gives total cost
+\(\varepsilon/2 + \varepsilon/2 = \varepsilon\).
 \end{proof}
 
 \begin{theorem}[Spec Privacy]\label{thm:spec-privacy}
-In the IND-SPEC game (Section~\ref{the-ind-spec-game}), the data
-source~\(\mathcal{S}\)'s advantage in identifying the real
-specification~\(\phi_j\) among \(m\) queries satisfies
+Under Assumptions~\ref{asm:two-window}, \ref{asm:row-independence},
+and~\ref{asm:analytic-baselines}, in the IND-SPEC game
+(Definition~\ref{def:ind-spec}), the data
+source~\(\mathcal{S}\)'s advantage satisfies
 \[
   \mathrm{Adv}(\mathcal{S})
-  \;=\;
-  \left|\Pr[\hat{j}=j] - \tfrac{1}{m}\right|
   \;\leq\;
-  e^{-\frac{c(1-\gamma)}{p_1}\,D(p_1\|p_0)\,+\,\log m}
+  e^{-\frac{c(1-\gamma)}{2p_1}\,D(p_1\|p_0)\,+\,\log m}
   \;+\;
-  e^{-c\gamma^2/2}
+  e^{-(c/2)\gamma^2/2}
 \]
-for any \(\gamma \in (0,1)\).  In particular, the advantage is
-negligible whenever
-\(c \gg \frac{p_1\,\log m}{D(p_1\|p_0)}\).  This is a
-\emph{before-decision} guarantee: \(\phi\) is hidden until the monitor
-has accumulated enough evidence to act.
+for any \(\gamma \in (0,1)\).  The advantage is negligible whenever
+\(c \gg \frac{2p_1\,\log m}{D(p_1\|p_0)}\).
 \end{theorem}
 
 \begin{proof}
-By the OT protocol (Section~\ref{one-evaluation-round-per-tumbling-window}),
-\(\mathcal{S}\) does not learn the selection index~\(j\).  Its only
-observable is the collection of \(m\) noisy alarm streams.
+By the OT protocol, \(\mathcal{S}\) does not learn the selection
+index~\(j\).  Its only observable is the collection of \(m\) noisy alarm
+streams.
 
 All \(m\) queries receive noise calibrated to the same
-\(\Delta_{\max}\), so noise magnitudes reveal nothing about which query
-is real (Section~\ref{one-evaluation-round-per-tumbling-window}).  By
-Theorem~\ref{thm:cover-query-validity}, cover queries have false-alarm
-rates matching the real query's healthy-state rate up to \(o(1/\sqrt{c})\),
-and the cumulative log-likelihood drift of any cover stream is \(o(1)\)
-over the \(\tau^*\) windows before the monitor halts.
+\(\Delta_{\max}\) at per-window budget \(\varepsilon/2\), so noise
+magnitudes reveal nothing about which query is real.  By
+Theorem~\ref{thm:cover-query-validity} (which invokes
+Assumption~\ref{asm:analytic-baselines}), cover queries have
+false-alarm rates matching the real query's healthy-state rate up to
+\(o(1/\sqrt{c})\), with cumulative log-likelihood drift \(o(1)\).
 
 The optimal adversary applies a multi-hypothesis likelihood ratio test
-(optimal by Neyman--Pearson).  The stopping time satisfies
-\(\tau^* \geq \frac{c}{p_1}(1-\gamma)\) with probability at least
-\(1 - e^{-c\gamma^2/2}\) by a Chernoff bound on the Negative Binomial
-(Section~\ref{the-stopping-time}).  Over these \(\tau^*\) windows, the
-multi-hypothesis testing error exponent gives the stated bound on
-\(\mathrm{Adv}(\mathcal{S})\).
+(optimal by Neyman--Pearson).  By Lemma~\ref{lem:checkerboard}, we
+restrict the statistical argument to one checkerboard subsequence.
+Within this subsequence, the log-likelihood ratios are i.i.d.\
+(Lemma~\ref{lem:iid-llr}).
 
-After \(\tau^*\), the monitor has decided and the game ends.  The
-residual information from the alarm pattern after halting is irrelevant:
-spec privacy is needed only until the moment of action.
+By Lemma~\ref{lem:stopping-tail}, the effective stopping time satisfies
+\(\tau^*_{\mathrm{eff}} \geq \frac{c}{2p_1}(1-\gamma)\) with
+probability at least \(1 - e^{-(c/2)\gamma^2/2}\).  Over these
+\(\tau^*_{\mathrm{eff}}\) i.i.d.\ windows, the multi-hypothesis testing
+error exponent gives the first term of the bound.  The second term is
+the probability that the stopping time was anomalously short.
 \end{proof}
 
 \subsection{The Joint Viability
 Condition}\label{the-joint-viability-condition}
 
-The three guarantees impose competing demands on the persistence
-threshold~\(c\): correctness needs \(c\) large enough to suppress false
-alarms but small enough to detect violations promptly; spec privacy
-needs \(c\) large enough to accumulate statistical cover.  The following
-condition shows that these demands are simultaneously satisfiable.
+The three guarantees impose competing demands on~\(c\).
 
-All three guarantees hold simultaneously when:
-
-\[\frac{p_1 \cdot \log m}{D(p_1 \| p_0)} \ll c \ll \frac{1}{p_0} \cdot \log\frac{1}{\delta_{\text{fp}}}\]
+\begin{proposition}[Joint viability]\label{prop:joint-viability}
+All three guarantees (Theorems~\ref{thm:correctness},
+\ref{thm:data-privacy}, \ref{thm:spec-privacy}) hold simultaneously
+when:
+\[\frac{2p_1 \cdot \log m}{D(p_1 \| p_0)} \ll c \ll \frac{1}{p_0} \cdot \log\frac{1}{\delta_{\mathrm{fp}}}\]
+This interval is non-empty when
+\(\delta_0/b \gtrsim \log\log m\).
+\end{proposition}
 
 The left inequality ensures spec privacy (enough windows to drown out
-the adversary's distinguishing power), and the right inequality ensures
+the adversary's distinguishing power, accounting for the factor-of-two
+from the checkerboard decomposition), and the right inequality ensures
 correctness (few enough false alarms that the monitor eventually goes
 silent under~\(H_0\)).
 
-Substituting approximations (\(p_0 \approx \frac{1}{2}e^{-\delta_0/b}\),
-\(p_1 \approx 1\), \(D \approx \delta_0/b\) in the high-signal regime):
+Substituting high-signal approximations (\(p_0 \approx \frac{1}{2}e^{-\delta_0/b}\),
+\(p_1 \approx 1\), \(D \approx \delta_0/b\),
+\(b = 2\Delta_{\max}/\varepsilon\)):
 
-Lower bound: \(c \gg \frac{b \log m}{\delta_0}\)
-
+Lower bound: \(c \gg \frac{2b \log m}{\delta_0}\).
 Upper bound:
-\(c \ll 2e^{\delta_0/b} \cdot \log\frac{1}{\delta_{\text{fp}}}\)
+\(c \ll 2e^{\delta_0/b} \cdot \log\frac{1}{\delta_{\mathrm{fp}}}\).
 
-The interval is non-empty when \(\delta_0/b \gtrsim \log\log m\) --- a
-mild condition. Moderate signal-to-noise ratio suffices. Increasing
-\(m\) raises the lower bound linearly in \(\log m\) but barely affects
-the upper bound (exponential slack dominates). The condition is
-non-vacuous over a wide parameter regime.
+Compared to tumbling windows, the lower bound on~\(c\) is doubled, but
+the upper bound is unchanged.  The net effect is a narrower but still
+non-vacuous feasibility interval.
