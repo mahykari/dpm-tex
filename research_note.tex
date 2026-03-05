@@ -1,0 +1,217 @@
+\documentclass[a4paper,11pt]{article}
+
+% --- Math ---
+\usepackage{amsmath,amssymb,amsthm}
+
+% --- Fonts & encoding ---
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+
+% --- Hyperlinks ---
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+% --- Theorem environments ---
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\title{Differentially Private Runtime Monitoring\\over Streaming Data}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+Runtime monitors observe a data stream and check whether it satisfies a
+specification---for example, whether the number of infection diagnoses in a
+hospital exceeds an outbreak threshold, whether a pattern of financial
+transactions indicates fraud, or whether the occupancy of a geofenced zone
+breaches a capacity limit.  In each of these scenarios, the stream carries
+\emph{sensitive entity-level data} (patient records, transaction histories,
+device locations), and the specification itself may be confidential (the
+precise outbreak threshold, the fraud-detection rule, the capacity limit).
+
+A natural question arises: \emph{can we perform runtime monitoring over a
+stream while preserving differential privacy at the level of individual
+entities?}  This note describes a framework that answers this question
+affirmatively for a useful class of windowed aggregate-threshold
+specifications.
+
+\section{Privacy Model and Neighboring Relation}
+
+We adopt \emph{user-level} (equivalently, entity-level)
+$\varepsilon$-differential privacy.  Each entity~$p$ contributes a
+trajectory~$\sigma_p$ of timestamped events to the global
+stream~$\sigma$.  Two streams $\sigma$ and~$\sigma'$ are
+\emph{neighbors}, written $\sigma \sim \sigma'$, if they agree on every
+entity's trajectory except possibly one:
+\[
+  \sigma \sim \sigma'
+  \;\;\Longleftrightarrow\;\;
+  \exists\, p^{*}\;\text{s.t.}\;
+  \sigma_p = \sigma'_p \;\;\forall\, p \neq p^{*},
+\]
+with no constraint on $\sigma_{p^{*}}$ versus $\sigma'_{p^{*}}$.
+A randomized mechanism~$\mathcal{M}$ is $\varepsilon$-differentially
+private if, for all neighbors $\sigma \sim \sigma'$ and all measurable
+output sets~$S$,
+\[
+  \Pr[\mathcal{M}(\sigma) \in S]
+  \;\leq\;
+  e^{\varepsilon}\,\Pr[\mathcal{M}(\sigma') \in S].
+\]
+
+\begin{remark}
+Event-level privacy, which protects only single events, is insufficient
+here: an entity's participation in a monitoring scenario is spread across
+multiple events (e.g., a patient's sequence of diagnoses), and protecting
+individual events would still reveal trajectory-level patterns.  User-level
+privacy protects the \emph{entire trajectory} of any single entity.
+\end{remark}
+
+\section{Monitoring Model}
+
+The global stream $\sigma$ is the time-ordered merge of all entity
+trajectories.  A monitor evaluates a \emph{windowed aggregate query}
+$(f, \theta)$ over successive time windows: the function~$f$ aggregates
+entity contributions within the window (e.g., a count or bounded sum),
+and~$\theta$ is a threshold.
+
+We partition time using \textbf{half-tumbling windows} of duration~$w$
+with hop~$w/2$.  The $n$-th window is
+\[
+  W_n \;=\; \bigl[(n{-}1)\tfrac{w}{2}+1,\;(n{-}1)\tfrac{w}{2}+w\bigr].
+\]
+Consecutive windows overlap by~$w/2$ timesteps; non-adjacent windows
+($|n - m| \geq 2$) are disjoint.  We assume each entity's trajectory
+spans at most~$w/2$ timesteps (a \emph{two-window confinement}
+assumption), so that every entity touches at most two consecutive windows.
+
+\section{Running Example: Outbreak Detection}
+
+A hospital generates a stream of patient events, each carrying a
+diagnosis code.  A health regulator monitors for outbreaks using the
+specification
+\[
+  \phi_{\text{hospital}} \;=\; \mathbf{1}\!\left[C_w(d^*) > \theta\right],
+\]
+where $C_w(d^*)$ is the count of events with diagnosis~$d^*$ in
+window~$W_n$ and $\theta$ is the regulator's outbreak threshold.
+Each patient is an entity; their trajectory is the sequence of
+diagnosis events during their stay, which naturally fits within~$w/2$
+timesteps for a sufficiently large window.
+
+Both privacy concerns arise simultaneously.  The monitor learns
+per-window diagnosis counts, which are sensitive patient data---hence
+the need for data privacy.  The threshold~$\theta$ is a trade secret:
+if the hospital could infer it, it might suppress or delay diagnoses to
+stay just below the alarm level---hence the need for specification
+privacy.  The sensitivity is $\Delta_{\max} = 1$ (each patient
+contributes at most one event with diagnosis~$d^*$ per window), so the
+noise scale is $b = 2/\varepsilon$.
+
+\section{Key Idea}
+
+The central structural insight is that half-tumbling windows create a
+\emph{checkerboard decomposition}:
+
+\begin{enumerate}
+\item \textbf{Bounded per-entity overlap.}  Because each entity spans at
+  most $w/2$ timesteps, it influences at most two consecutive windows.
+  If the monitor adds independent Laplace noise with per-window privacy
+  budget $\varepsilon/2$, sequential composition gives a total cost of
+  $\varepsilon/2 + \varepsilon/2 = \varepsilon$ per entity---regardless
+  of how long the stream runs.  This makes the privacy budget
+  \emph{independent of the stream length}, enabling infinite-horizon
+  monitoring.
+
+\item \textbf{Two independent subsequences.}  Non-adjacent windows are
+  disjoint, so the odd-indexed windows $W_1, W_3, W_5, \ldots$ form one
+  subsequence of pairwise disjoint windows, and the even-indexed windows
+  $W_2, W_4, W_6, \ldots$ form another.  Under a standard independence
+  assumption on entity trajectories, the alarm events within each
+  subsequence are mutually independent.  This independence is the basis
+  for applying classical probability tools (Borel--Cantelli) to the
+  verdict semantics.
+\end{enumerate}
+
+Concretely, for each window~$W_n$ the monitor computes a noisy aggregate
+$\hat{q}_n = f(\sigma_{W_n}) + \eta_n$, where
+$\eta_n \sim \mathrm{Lap}(2\Delta_{\max}/\varepsilon)$ and
+$\Delta_{\max}$ is the maximum per-entity contribution to~$f$.  An alarm
+is raised when $\hat{q}_n > \theta$.
+
+\section{Verdict Semantics}
+
+Let $v_k \in \{0,1\}$ denote the alarm indicator for window~$k$.  The
+monitor's verdict is defined via the limit superior:
+\[
+  \text{Violation}
+  \;\;\Longleftrightarrow\;\;
+  \limsup_{k \to \infty}\, v_k \;=\; 1.
+\]
+A violation is declared precisely when alarms \emph{recur indefinitely}:
+for every~$K$, there exists $k \geq K$ with $v_k = 1$.  Conversely,
+a stream is deemed compliant when alarms eventually cease forever.
+This is analogous to a B\"uchi acceptance condition in automata theory
+($\Box\Diamond\,\mathit{alarm}$ vs.\
+$\Diamond\Box\,\lnot\mathit{alarm}$).
+
+The limsup semantics is well-suited to the DP setting because the
+Laplace noise has fixed scale: individual false alarms occur but become
+increasingly rare events whose probabilities are summable, while a
+genuine persistent violation produces alarms that dominate the noise
+indefinitely.
+
+\section{Main Informal Claims}
+
+The framework provides three simultaneous guarantees:
+
+\begin{enumerate}
+\item \textbf{User-level $\varepsilon$-differential privacy.}
+  Each entity's trajectory affects at most two windows.  Per-window
+  Laplace noise at budget $\varepsilon/2$ composes to a total privacy
+  cost of~$\varepsilon$ per entity, independent of the number of
+  windows.
+
+\item \textbf{Correctness (detection).}  If the specification is
+  persistently violated (the true aggregate exceeds the threshold by a
+  margin~$\delta_1 > 0$ in every window), then alarms recur infinitely
+  often almost surely.  The argument uses Laplace tail bounds to show
+  that per-window alarm probabilities are bounded away from zero, and
+  the second Borel--Cantelli lemma (applied to an independent
+  checkerboard subsequence) yields $\limsup v_k = 1$ a.s.
+
+\item \textbf{Soundness (few false alarms).}  If the specification is
+  never violated (the true aggregate stays below the threshold by a
+  margin~$\delta_0 > 0$), then only finitely many false alarms occur
+  almost surely.  The per-window false-alarm probability decays
+  exponentially in $\delta_0$, making the series summable; the first
+  Borel--Cantelli lemma gives $\limsup v_k = 0$ a.s.
+\end{enumerate}
+
+\section{Discussion}
+
+This framework demonstrates that meaningful runtime monitoring is
+compatible with user-level differential privacy over infinite streams,
+provided the specification has a windowed aggregate-threshold structure
+and entity trajectories are temporally confined.  The half-tumbling
+window design is the key enabler: it bounds composition cost per entity
+while preserving enough temporal resolution for timely detection.
+
+Several directions remain open.  The current model handles threshold
+queries over bounded sums; extending to richer specification languages
+(e.g., fairness constraints involving ratios, or temporal patterns
+spanning multiple windows) requires new sensitivity analyses.
+Additionally, the framework raises the question of
+\emph{specification privacy}---hiding which specification is being
+monitored from the data source---which involves complementary
+techniques such as cover queries and oblivious transfer.  Finally, the
+joint calibration of noise parameters across data privacy and
+specification privacy remains an open problem of practical importance.
+
+\end{document}
