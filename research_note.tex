@@ -76,10 +76,12 @@ privacy protects the \emph{entire trajectory} of any single entity.
 \section{Monitoring Model}
 
 The global stream $\sigma$ is the time-ordered merge of all entity
-trajectories.  A monitor evaluates a \emph{windowed aggregate query}
-$(f, \theta)$ over successive time windows: the function~$f$ aggregates
-entity contributions within the window (e.g., a count or bounded sum),
-and~$\theta$ is a threshold.
+trajectories.  There are two parties: a \emph{data source}~$\mathcal{S}$
+that holds the raw stream, and a \emph{monitor}~$\mathcal{M}$ that holds
+a specification $(f, \theta)$ consisting of an aggregation
+function~$f$ (e.g., a count or bounded sum) and a threshold~$\theta$.
+The data source computes noisy aggregates; the monitor receives them
+and decides whether to raise an alarm.
 
 We partition time using \textbf{half-tumbling windows} of duration~$w$
 with hop~$w/2$.  The $n$-th window is
@@ -87,9 +89,13 @@ with hop~$w/2$.  The $n$-th window is
   W_n \;=\; \bigl[(n{-}1)\tfrac{w}{2}+1,\;(n{-}1)\tfrac{w}{2}+w\bigr].
 \]
 Consecutive windows overlap by~$w/2$ timesteps; non-adjacent windows
-($|n - m| \geq 2$) are disjoint.  We assume each entity's trajectory
-spans at most~$w/2$ timesteps (a \emph{two-window confinement}
-assumption), so that every entity touches at most two consecutive windows.
+($|n - m| \geq 2$) are disjoint.  Each window boundary is a
+\emph{decision point}: the data source evaluates the query over the
+window's data, adds Laplace noise, and sends the result; the monitor
+then compares the noisy value against the threshold.  We assume each
+entity's trajectory spans at most~$w/2$ timesteps (a \emph{two-window
+confinement} assumption), so that every entity touches at most two
+consecutive windows.
 
 \section{Running Example: Outbreak Detection}
 
@@ -122,7 +128,7 @@ The central structural insight is that half-tumbling windows create a
 \begin{enumerate}
 \item \textbf{Bounded per-entity overlap.}  Because each entity spans at
   most $w/2$ timesteps, it influences at most two consecutive windows.
-  If the monitor adds independent Laplace noise with per-window privacy
+  If independent Laplace noise is added at per-window privacy
   budget $\varepsilon/2$, sequential composition gives a total cost of
   $\varepsilon/2 + \varepsilon/2 = \varepsilon$ per entity---regardless
   of how long the stream runs.  This makes the privacy budget
@@ -134,16 +140,15 @@ The central structural insight is that half-tumbling windows create a
   subsequence of pairwise disjoint windows, and the even-indexed windows
   $W_2, W_4, W_6, \ldots$ form another.  Under a standard independence
   assumption on entity trajectories, the alarm events within each
-  subsequence are mutually independent.  This independence is the basis
-  for applying classical probability tools (Borel--Cantelli) to the
-  verdict semantics.
+  subsequence are mutually independent.
 \end{enumerate}
 
-Concretely, for each window~$W_n$ the monitor computes a noisy aggregate
-$\hat{q}_n = f(\sigma_{W_n}) + \eta_n$, where
+Concretely, for each window~$W_n$ the data source computes the noisy
+aggregate $\hat{q}_n = f(\sigma_{W_n}) + \eta_n$, where
 $\eta_n \sim \mathrm{Lap}(2\Delta_{\max}/\varepsilon)$ and
-$\Delta_{\max}$ is the maximum per-entity contribution to~$f$.  An alarm
-is raised when $\hat{q}_n > \theta$.
+$\Delta_{\max}$ is the maximum per-entity contribution to~$f$.  The
+monitor receives~$\hat{q}_n$ and raises an alarm when
+$\hat{q}_n > \theta$.
 
 \section{Verdict Semantics}
 
@@ -179,19 +184,14 @@ The framework provides three simultaneous guarantees:
   windows.
 
 \item \textbf{Correctness (detection).}  If the specification is
-  persistently violated (the true aggregate exceeds the threshold by a
-  margin~$\delta_1 > 0$ in every window), then alarms recur infinitely
-  often almost surely.  The argument uses Laplace tail bounds to show
-  that per-window alarm probabilities are bounded away from zero, and
-  the second Borel--Cantelli lemma (applied to an independent
-  checkerboard subsequence) yields $\limsup v_k = 1$ a.s.
+  persistently violated---the true aggregate exceeds the threshold by a
+  margin~$\delta_1 > 0$ in every window---then alarms recur infinitely
+  often almost surely.
 
 \item \textbf{Soundness (few false alarms).}  If the specification is
-  never violated (the true aggregate stays below the threshold by a
-  margin~$\delta_0 > 0$), then only finitely many false alarms occur
-  almost surely.  The per-window false-alarm probability decays
-  exponentially in $\delta_0$, making the series summable; the first
-  Borel--Cantelli lemma gives $\limsup v_k = 0$ a.s.
+  never violated---the true aggregate stays below the threshold by a
+  margin~$\delta_0 > 0$---then only finitely many false alarms occur
+  almost surely.
 \end{enumerate}
 
 \section{Discussion}
